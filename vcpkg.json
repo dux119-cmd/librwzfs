@@ -1,0 +1,11 @@
+{
+  "name": "rwzfs",
+  "version-string": "0.1.0",
+  "dependencies": [
+    {
+      "name": "libflac",
+      "default-features": false
+    },
+    "dwarfs"
+  ]
+}

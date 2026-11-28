@@ -86,7 +86,15 @@ int fill(const std::vector<std::string>& paths, glob_t* out)
 
 int glob(const stdfs::path& absolute_pattern, int flags, glob_t* out)
 {
-	if ((flags & (GLOB_APPEND | GLOB_BRACE | GLOB_TILDE)) != 0) {
+	// Valid on every return path: a caller may release it with globfree
+	// even after an error.
+	out->gl_pathc = 0;
+	out->gl_pathv = nullptr;
+	out->gl_offs  = 0;
+	// GLOB_TILDE is accepted: an archive has no home directory, so a
+	// leading ~ is not expanded (the pattern is used as given). GLOB_APPEND
+	// and GLOB_BRACE are not supported here.
+	if ((flags & (GLOB_APPEND | GLOB_BRACE)) != 0) {
 		errno = ENOTSUP;
 		return GLOB_ABORTED;
 	}

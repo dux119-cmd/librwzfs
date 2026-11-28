@@ -16,6 +16,7 @@ if(NOT GTest_FOUND)
 endif()
 
 set(RWZFS_TEST_SOURCES
+  io/posix_glob_test.cpp
   fs/path_test.cpp
   fs/archive_path_test.cpp
   fs/filesystem_test.cpp

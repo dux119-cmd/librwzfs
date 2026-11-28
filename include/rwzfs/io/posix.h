@@ -79,6 +79,9 @@ int utimensat(int dirfd, const char* path, const struct timespec times[2], int f
 // POSIX-20 (1x)
 int glob(const char* pattern, int flags, int (*errfunc)(const char*, int),
          glob_t* out);
+// Releases a glob_t filled by glob(), for host and archive paths alike. Safe
+// after a failed glob() too.
+void globfree(glob_t* out);
 
 } // namespace rwz::posix
 

@@ -356,7 +356,11 @@ int chdir(const char* path)
 // Archive globbing is not implemented, so archive patterns abort with ENOTSUP.
 int glob(const char* pattern, int flags, int (*errfunc)(const char*, int), glob_t* out)
 {
-	const auto p = resolved(pattern);
+	out->gl_pathc = 0; // valid even when the call fails, so globfree is
+	                   // always safe
+	out->gl_pathv = nullptr;
+	out->gl_offs  = 0;
+	const auto p  = resolved(pattern);
 	if (!p) {
 		return GLOB_ABORTED;
 	}
@@ -369,6 +373,18 @@ int glob(const char* pattern, int flags, int (*errfunc)(const char*, int), glob_
 } // namespace rwz::posix
 
 namespace rwz::posix {
+
+void globfree(glob_t* out)
+{
+	// Host results are the system's allocations; archive results are malloc'd
+	// the same way (archive_glob), so the system's globfree releases both.
+	if (out == nullptr) {
+		return;
+	}
+	::globfree(out);
+	out->gl_pathc = 0;
+	out->gl_pathv = nullptr;
+}
 
 int chmod(const char* path, mode_t mode)
 {

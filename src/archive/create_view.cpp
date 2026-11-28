@@ -631,7 +631,7 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 		fswopts.worst_case_block_size = UINT64_C(1) << cfg.block_size_bits;
 		dw::writer::filesystem_writer fsw(os, lgr, compress_pool, prog, fswopts);
 
-		// Data compression: zstd:level=22 by default; PCM audio uses
+		// Data compression: zstd:level=21 by default; PCM audio uses
 		// FLAC level 8, images zstd level 16, and incompressible data
 		// is stored (null).
 		{
@@ -644,7 +644,7 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 			compression_opt.set_default(
 			        dw::block_compressor(options.compression));
 			for (const char* v : {"pcmaudio/waveform::flac:level=8",
-			                      "fits/image::zstd:level=16",
+			                      "fits/image::zstd:level=21",
 			                      "incompressible::null"}) {
 				cop.parse(v);
 			}

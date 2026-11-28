@@ -13,13 +13,14 @@ namespace rwz {
 
 // Compression used when the caller does not choose one. wlog and strat need a
 // zstd build that exposes those parameters (the dwarfs-bundled zstd does). The
-// dwarfs level-7 profile (mkdwarfs -l 7): zstd:level=22 for data (the
+// dwarfs level-7 profile (mkdwarfs -l 7): zstd:level=21 for data (the
 // per-category overrides below apply to pcmaudio and fits), zstd:level=16 for
 // the schema, zstd:level=22 for metadata, window size 12, window step 3, and
-// nilsimsa inode ordering. The one override is the block size: 64 KiB (level 7
-// uses 16 MiB, 2^24).
-inline constexpr const char* kDefaultCompression = "zstd:level=22";
-inline constexpr unsigned kDefaultBlockSizeBits  = 16;
+// nilsimsa inode ordering. The overrides are the block size, 256 KiB (level 7
+// uses 16 MiB, 2^24), and the image level (zstd:level=21 for fits, where level
+// 7 uses level 16).
+inline constexpr const char* kDefaultCompression = "zstd:level=21";
+inline constexpr unsigned kDefaultBlockSizeBits  = 19;
 
 // A snapshot of an archive being written, passed to create_options::on_progress.
 // Only public information: the writer's internal counters are not visible to
@@ -35,7 +36,7 @@ struct create_progress {
 struct create_options {
 	std::string compression{kDefaultCompression};    // data blocks
 	unsigned block_size_bits{kDefaultBlockSizeBits}; // block size as a power
-	                                                 // of two (16 = 64 KiB)
+	                                                 // of two (19 = 256 KiB)
 	// Messages from the archive writer (dwarfs's own log), one per line.
 	// Null: silent.
 	std::ostream* log = nullptr;

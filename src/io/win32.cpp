@@ -862,7 +862,8 @@ std::uint32_t get_temp_file_name(const wchar_t* dir, const wchar_t* prefix,
 		                                      FILE_ATTRIBUTE_NORMAL,
 		                                      nullptr);
 		if (handle != INVALID_HANDLE_VALUE) {
-			close_handle(handle);
+			(void)close_handle(handle); // just created: a failed close
+			                            // leaves nothing to undo
 			std::wcsncpy(out, name.c_str(), MAX_PATH - 1);
 			out[MAX_PATH - 1] = L'\0';
 			return number;

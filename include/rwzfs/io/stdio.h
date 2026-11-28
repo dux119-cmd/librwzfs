@@ -70,6 +70,8 @@ public:
 	file_istream();
 	explicit file_istream(const std::filesystem::path& path,
 	                      std::ios_base::openmode mode = std::ios_base::in);
+	file_istream(const file_istream&)            = delete;
+	file_istream& operator=(const file_istream&) = delete;
 	file_istream(file_istream&& other) noexcept;
 	file_istream& operator=(file_istream&&) = delete;
 	~file_istream() override;
@@ -90,6 +92,8 @@ public:
 	file_ostream();
 	explicit file_ostream(const std::filesystem::path& path,
 	                      std::ios_base::openmode mode = std::ios_base::out);
+	file_ostream(const file_ostream&)            = delete;
+	file_ostream& operator=(const file_ostream&) = delete;
 	file_ostream(file_ostream&& other) noexcept;
 	file_ostream& operator=(file_ostream&&) = delete;
 	~file_ostream() override;

@@ -34,6 +34,11 @@ endif()
 add_library(rwzfs ${RWZFS_SOURCES})
 target_include_directories(rwzfs PUBLIC "${PROJECT_SOURCE_DIR}/include")
 rwzfs_warnings(rwzfs)
+if(MSVC)
+  # The C runtime's fopen is the deliberate, portable call (C4996 asks for fopen_s, which is MSVC-only). Scoped to this
+  # target, so a project that vendors rwzfs keeps its own settings.
+  target_compile_definitions(rwzfs PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()
 
 if(RWZFS_WITH_DWARFS)
   include("${PROJECT_SOURCE_DIR}/cmake/RwzfsDwarfs.cmake")

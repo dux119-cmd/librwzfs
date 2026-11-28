@@ -19,7 +19,6 @@ set(RWZFS_SOURCES
   overlay.cpp
   overlay/cow.cpp
   overlay/host_meta.cpp
-  overlay/lock.cpp
   overlay/flatten.cpp
   archive/create_view.cpp
   revise.cpp

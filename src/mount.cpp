@@ -8,7 +8,6 @@
 #include "rwzfs/fs/archive_path.h"
 #include "rwzfs/fs/mount_table.h"
 #include "rwzfs/overlay.h"
-#include "rwzfs/overlay/lock.h"
 
 namespace rwz {
 
@@ -45,22 +44,15 @@ MountError mount_archive(const stdfs::path& archive, const stdfs::path& mountpoi
 	if (ec) {
 		return MountError::WriteRootUnavailable;
 	}
-	if (const auto held = rwz::overlay::lock::acquire(*overlay_dir); !held) {
-		return held.error() == rwz::overlay::lock::lock_error::in_use
-		             ? MountError::ArchiveInUse
-		             : MountError::WriteRootUnavailable;
-	}
 	try {
 		auto backend = std::make_shared<rwz::archive::dwarfs_backend>(archive);
 		if (!rwz::fs::mounts::add(mountpoint,
 		                          std::move(backend),
 		                          *overlay_dir,
 		                          archive)) {
-			rwz::overlay::lock::release(*overlay_dir);
 			return MountError::MountPointInvalid;
 		}
 	} catch (const std::exception&) {
-		rwz::overlay::lock::release(*overlay_dir);
 		return MountError::OpenFailed;
 	}
 	return MountError::None;
@@ -83,8 +75,6 @@ std::string to_string(MountError error)
 		return "write root cannot be resolved";
 	case MountError::WriteRootUnavailable:
 		return "overlay directory could not be created";
-	case MountError::ArchiveInUse:
-		return "archive is in use: only one instance is allowed. If no other instance is running, delete the lock file .rwz.lock in the overlay directory and try again";
 	}
 	return "unknown";
 }

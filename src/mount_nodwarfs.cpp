@@ -48,15 +48,13 @@ std::string to_string(MountError error)
 	case MountError::None: return "none";
 	case MountError::ArchiveNotFound: return "archive not found";
 	case MountError::MountPointInvalid:
-		return "mountpoint must be at or under archive root";
+		return "mountpoint must not be the filesystem root";
 	case MountError::OpenFailed:
 		return "failed to open archive (built without dwarfs)";
 	case MountError::WriteRootInvalid:
 		return "write root cannot be resolved";
 	case MountError::WriteRootUnavailable:
 		return "overlay directory could not be created";
-	case MountError::ArchiveInUse:
-		return "archive is in use: only one instance is allowed. If no other instance is running, delete the lock file .rwz.lock in the overlay directory and try again";
 	}
 	return "unknown";
 }

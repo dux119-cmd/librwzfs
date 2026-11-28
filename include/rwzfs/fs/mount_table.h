@@ -34,8 +34,7 @@ struct route {
                        std::filesystem::path overlay = {},
                        std::filesystem::path archive = {});
 
-// Removes all mountpoints, releases their overlay locks, and clears the archive
-// working directory.
+// Removes all mountpoints, and clears the archive working directory.
 void clear();
 
 // Archive file path recorded for an exact mountpoint, or nullopt if not mounted

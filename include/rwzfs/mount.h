@@ -15,7 +15,6 @@ enum class MountError {
 	WriteRootInvalid,     // mount_options::write_root cannot be resolved
 	                      // (relative roots are resolved first)
 	WriteRootUnavailable, // the overlay directory could not be created
-	ArchiveInUse, // another process (or this one) already has the archive open
 };
 
 // Mounts an archive at the archive root ("/rwz") with default options.
@@ -31,7 +30,7 @@ enum class MountError {
                                        const std::filesystem::path& mountpoint,
                                        const mount_options& options);
 
-// Closes a mount: removes the mountpoint and releases the archive's lock file.
+// Closes a mount: removes the mountpoint.
 // Returns false if nothing is mounted there.
 bool unmount_archive(const std::filesystem::path& mountpoint);
 

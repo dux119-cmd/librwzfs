@@ -90,19 +90,16 @@ private:
 };
 
 enum class clear_error {
-	archive_in_use, // the overlay is locked: the archive is mounted (or a
-	                // stale .rwz.lock is present)
-	io, // the overlay directory could not be resolved, locked, or cleared
+	io, // the overlay directory could not be resolved or cleared
 };
 
 // Human-readable text for a clear_error.
 [[nodiscard]] std::string to_string(clear_error e);
 
 // Removes the changes of an archive: its overlay's data, whiteouts and opaque
-// directories. The archive file is not read, and it need not be mounted; a
-// locked overlay is refused (archive_in_use), so this cannot clear changes out
-// from under a running instance. An archive with no overlay is a success
-// (nothing to clear).
+// directories. The archive file is not read, and it need not be mounted. Do not
+// clear an archive that is mounted in another instance. An archive with no overlay
+// is a success (nothing to clear).
 [[nodiscard]] std::expected<void, clear_error> clear_changes(
         const std::filesystem::path& archive, const session_options& options = {});
 
@@ -114,8 +111,7 @@ struct extract_stats {
 };
 
 enum class extract_error {
-	source_missing, // the archive does not exist or cannot be read
-	archive_in_use, // the archive is mounted or locked by another instance
+	source_missing,   // the archive does not exist or cannot be read
 	dest_unavailable, // the destination exists but is not a directory, or
 	                  // cannot be created
 	dest_not_empty, // the destination is an existing, non-empty directory:

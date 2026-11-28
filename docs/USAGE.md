@@ -57,14 +57,11 @@ auto result = rwz::mount_archive("project.dwarfs", root, options);
   dot). This is the overlay. Without `write_root`, the default user state directory is used:
   `$XDG_STATE_HOME/rwz` (if absolute), else `~/.local/state/rwz` on Linux and BSD;
   `~/Library/Application Support/rwz` on macOS; `%LOCALAPPDATA%\rwz` on Windows.
-- A lock file, `.rwz.lock`, is created in the overlay directory. While it exists the archive is
-  refused with `MountError::ArchiveInUse`: only one instance may use an archive. If a previous run
-  crashed, delete `.rwz.lock` after confirming no other instance is running.
 - Relative paths resolve into the archive once it is mounted. `DIR/hello.txt` is the same as
   `/rwz/DIR/hello.txt`.
 
 `MountError`: `ArchiveNotFound`, `MountPointInvalid`, `OpenFailed`, `WriteRootInvalid`,
-`WriteRootUnavailable`, `ArchiveInUse`.
+`WriteRootUnavailable`.
 
 ## 3. Use the wrappers
 
@@ -126,7 +123,7 @@ What happens:
 
 1. The new archive is written straight from the mounted merged view (see section 5). No scratch
    directory is made.
-2. The old mount is unmounted (its lock is released), and its overlay's `data/`, `whiteouts/`
+2. The old mount is unmounted, and its overlay's `data/`, `whiteouts/`
    and `opaque/` are removed.
 
 `revise_error`: `mount_not_found` (nothing mounted at `root`), `no_changes` (empty overlay),
@@ -172,7 +169,7 @@ It runs as a CTest test (`rwzfs_example`) and as its own CI step on Linux, macOS
 
 ## Limits to know about
 
-- Only one process may use an archive at a time (the lock). Delete a stale `.rwz.lock` by hand.
+- Only one process should use an archive at a time. Nothing enforces this: two instances writing one overlay corrupt it.
 - Overlay directories with the same archive stem in the same write root share one overlay.
 - A directory permission change copies its whole tree into the overlay.
 - Access times are not stored; modification times are.

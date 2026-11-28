@@ -29,8 +29,7 @@ enum class revise_error {
 //   1. flattens the merged view (overlay wins, whiteouts applied) into a
 //   scratch tree,
 //   2. creates the next revision next to the archive with create_archive,
-//   3. unmounts (releasing the lock) and clears the old overlay's data,
-//   whiteouts and opaque
+//   3. unmounts and clears the old overlay's data, whiteouts and opaque
 //      markers.
 // Returns the path of the new archive. The caller mounts it to continue.
 [[nodiscard]] std::expected<std::filesystem::path, revise_error> revise_archive(

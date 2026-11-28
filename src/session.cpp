@@ -12,7 +12,6 @@
 #include "rwzfs/fs/filesystem.h"
 #include "rwzfs/fs/mount_table.h"
 #include "rwzfs/io/stdio.h"
-#include "rwzfs/overlay/lock.h"
 
 namespace rwz {
 
@@ -69,8 +68,9 @@ bool overlay_has_no_writes(const std::filesystem::path& overlay_dir)
 	return true;
 }
 
-// Removes an archive's whole overlay directory when it holds no writes, under
-// its lock. A locked overlay (another instance) is left alone.
+// Removes an archive's whole overlay directory when it holds no writes. Nothing
+// is locked: an overlay that another instance is writing is not empty, so it is
+// kept.
 void remove_overlay_if_unused(const std::filesystem::path& archive,
                               const session_options& options)
 {
@@ -83,13 +83,9 @@ void remove_overlay_if_unused(const std::filesystem::path& archive,
 	if (!std::filesystem::exists(*overlay_dir, ec)) {
 		return;
 	}
-	if (!overlay::lock::acquire(*overlay_dir)) {
-		return;
-	}
 	if (overlay_has_no_writes(*overlay_dir)) {
 		std::filesystem::remove_all(*overlay_dir, ec);
 	}
-	overlay::lock::release(*overlay_dir);
 }
 
 } // namespace
@@ -161,8 +157,7 @@ void session::close() noexcept
 	mounted_ = false;
 	// An archive that was mounted but never written to leaves no overlay:
 	// its directory is removed, rather than accumulating an empty one per
-	// game. The lock is taken again (the unmount released it) so that
-	// another instance mounting in between keeps its overlay.
+	// game.
 	try {
 		session_options options = {};
 		options.overlay_root    = overlay_root_;
@@ -192,8 +187,6 @@ std::expected<std::filesystem::path, revise_error> session::revise(const create_
 std::string to_string(clear_error e)
 {
 	switch (e) {
-	case clear_error::archive_in_use:
-		return "the archive is in use (mounted by another instance, or a stale .rwz.lock is present)";
 	case clear_error::io:
 		return "the archive's changes could not be cleared";
 	}
@@ -213,23 +206,15 @@ std::expected<void, clear_error> clear_changes(const std::filesystem::path& arch
 		return {}; // no changes were ever made
 	}
 
-	const auto locked = overlay::lock::acquire(*overlay_dir);
-	if (!locked) {
-		return std::unexpected(locked.error() == overlay::lock::lock_error::in_use
-		                               ? clear_error::archive_in_use
-		                               : clear_error::io);
-	}
 	bool ok = true;
 	for (const char* area : {"data", "whiteouts", "opaque"}) {
 		std::error_code rm_ec = {};
 		std::filesystem::remove_all(*overlay_dir / area, rm_ec);
 		ok = ok && !rm_ec;
 	}
-	// Nothing is left of the changes: the overlay directory goes with them
-	// (lock included, released below).
+	// Nothing is left of the changes: the overlay directory goes with them.
 	std::error_code rm_ec = {};
 	std::filesystem::remove_all(*overlay_dir, rm_ec);
-	overlay::lock::release(*overlay_dir);
 	if (!ok) {
 		return std::unexpected(clear_error::io);
 	}
@@ -241,8 +226,6 @@ std::string to_string(extract_error e)
 	switch (e) {
 	case extract_error::source_missing:
 		return "the archive does not exist or cannot be read";
-	case extract_error::archive_in_use:
-		return "the archive is in use (mounted by another instance, or a stale .rwz.lock is present)";
 	case extract_error::dest_unavailable:
 		return "the destination is not a directory, or cannot be created";
 	case extract_error::dest_not_empty:
@@ -350,8 +333,6 @@ std::expected<extract_stats, extract_error> extract_archive(
 		switch (opened.error()) {
 		case MountError::ArchiveNotFound:
 			return std::unexpected(extract_error::source_missing);
-		case MountError::ArchiveInUse:
-			return std::unexpected(extract_error::archive_in_use);
 		default: return std::unexpected(extract_error::source_missing);
 		}
 	}

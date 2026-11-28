@@ -7,7 +7,6 @@
 #include "rwzfs/fs/archive_path.h"
 #include "rwzfs/fs/cwd.h"
 #include "rwzfs/fs/walk.h"
-#include "rwzfs/overlay/lock.h"
 
 namespace rwz::fs::mounts {
 
@@ -81,18 +80,9 @@ bool add(const fs::path& mountpoint,
 
 void clear()
 {
-	std::vector<fs::path> overlays;
 	{
 		const std::scoped_lock lock(table_mutex());
-		for (const auto& m : table()) {
-			if (!m.overlay.empty()) {
-				overlays.push_back(m.overlay);
-			}
-		}
 		table().clear();
-	}
-	for (const auto& o : overlays) {
-		rwz::overlay::lock::release(o);
 	}
 	cwd::clear();
 }
@@ -128,9 +118,6 @@ std::optional<fs::path> remove(const fs::path& mountpoint)
 	if (const auto base = cwd::archive_cwd();
 	    base && is_within(*base, normalized)) {
 		cwd::clear();
-	}
-	if (overlay && !overlay->empty()) {
-		rwz::overlay::lock::release(*overlay);
 	}
 	return overlay ? *overlay : fs::path{};
 }

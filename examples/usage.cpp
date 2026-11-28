@@ -334,8 +334,6 @@ const char* mount_error_name(rwz::MountError e)
 		return "write root is not absolute";
 	case rwz::MountError::WriteRootUnavailable:
 		return "overlay directory could not be created";
-	case rwz::MountError::ArchiveInUse:
-		return "archive is in use (another process, or a stale .rwz.lock)";
 	}
 	return "unknown";
 }

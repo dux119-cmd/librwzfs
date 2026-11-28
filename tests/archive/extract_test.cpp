@@ -19,7 +19,6 @@ TEST(ExtractArchive, MissingArchiveIsSourceMissing)
 TEST(ExtractArchive, EveryErrorHasText)
 {
 	for (auto e : {rwz::extract_error::source_missing,
-	               rwz::extract_error::archive_in_use,
 	               rwz::extract_error::dest_unavailable,
 	               rwz::extract_error::dest_not_empty,
 	               rwz::extract_error::io}) {

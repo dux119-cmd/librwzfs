@@ -57,12 +57,11 @@ Limits:
 - Symlinks cannot be created in the overlay.
 - The layer trusts its inputs. Paths and the overlay location are not validated here, as required for the strict IO layer.
 
-## Locking
-- Mounting creates `.rwz.lock` in the overlay directory, containing the owner's process id. Creation uses `O_EXCL`.
-- If the lock file already exists, the archive is refused with `MountError::ArchiveInUse`. Only one instance is allowed. The error message tells the user to delete the lock file if no other instance is running. There is no automatic takeover: a crashed run leaves the file for the user to remove.
-- `unmount_archive(mountpoint)` and `mounts::clear()` remove the lock. An `atexit` hook removes held locks at normal exit.
-- `rwz::overlay::lock::enable_signal_cleanup()` (opt-in) removes held locks on SIGINT, SIGTERM and SIGHUP, then re-raises. SIGKILL cannot be handled; the next mount takes over the stale lock.
-- Windows locking uses an exclusive create of the lock file (no process-level lock).
+## No locking
+- An overlay is not locked. Nothing stops two instances from mounting the same archive, and two instances writing one
+  overlay would corrupt its changes. Run one instance per archive.
+- Clearing or revising an archive does not check whether it is mounted elsewhere. Don't do either while another
+  instance has the archive open.
 
 ## Metadata (permissions and timestamps)
 - `chmod`, `utimensat` (modification time; access time is not stored), `fs::permissions` and `fs::last_write_time` (setter) copy an archive file up first, then apply the change to the overlay copy. Later stat calls read the copy.

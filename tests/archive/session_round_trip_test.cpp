@@ -69,7 +69,7 @@ TEST(SessionRoundTrip, ScopeEndUnmounts)
 		                                                       // host
 	}
 	// Unmounted: the second open of the same archive in the same process
-	// succeeds (no lock is left behind).
+	// succeeds.
 	rwz::session_options options = {};
 	options.overlay_root         = dir.path() / "writes";
 	EXPECT_TRUE(rwz::session::open(*made, options).has_value());

@@ -27,7 +27,6 @@ A cross-platform (Linux, macOS, BSD, Windows) C++23 library. Applications call i
 | Mount table | `mounts::add/find/clear` | Implemented, tested. Mounting sets the archive working directory. Each mount records its overlay directory. |
 | Overlay storage path | `mount_options`, `overlay::overlay_directory` | Implemented, tested. Creates `<write root>/<stem>-writes` at mount. |
 | Copy-on-write engine | `overlay::cow`, overlay POSIX and stdio | Implemented, tested. Copy-up, create, unlink, mkdir, rmdir, truncate, file rename, merged listings, whiteouts and opaque markers. Deferred copy-up for POSIX write-opens. |
-| Overlay lock | `overlay::lock`, `unmount_archive` | Implemented, tested (POSIX). Windows uses an exclusive create of the same file. `.rwz.lock` breadcrumb: refuses while present, with a message to delete it. Released on unmount, clear, and exit. Windows not yet implemented. |
 | Archive creation | `create_archive`, `create_archive_from_view` | Implemented and tested on Linux, macOS and Windows (dwarfs builds). In-process dwarfs writer (no CLI), with the CLI's categorize, no-history and compression settings. POSIX only for now. |
 | Archive revision | `revise_archive`, `next_revision_name` | Implemented, tested (dwarfs CTest). Writes `-revN` from the merged view (no scratch tree, no CLI), unmounts, clears overlay. |
 | CI | `.github/workflows/ci-*.yml` | Four workflows: `ci-unit` (no dwarfs, Linux, macOS, Windows), `ci-vcpkg` (dependencies from vcpkg, dwarfs from the overlay port; Linux, macOS, Windows, with tests and the showcase), `ci-scripts` (dependencies from `scripts/deps`, RWZFS_DEPS=scripts; Linux, macOS, Windows), `ci-sanitize` (ASan and UBSan over the no-dwarfs tests). Dependency builds are cached per platform and saved even on failure. |
@@ -59,7 +58,6 @@ A cross-platform (Linux, macOS, BSD, Windows) C++23 library. Applications call i
 5. `close`, `seek`, `write`, `truncate` map to POSIX. `remove`, `rename` map to C stdio.
 6. Directory iterators are wrapper classes with the standard interface.
 7. Archive stdio streams are read-only: callback streams over chunk reads on glibc, macOS and FreeBSD (no copy); a temporary copy on Windows, removed on `fclose`.
-9. Overlay lock: `.rwz.lock` in the overlay directory while the archive is open. If it is present, the archive is refused; the user deletes it after a crash. Released on `unmount_archive`, on clear, and at exit. Opt-in signal cleanup.
 11. Archive creation uses the dwarfs writer library. Default is the dwarfs level-7 profile (zstd:level=22 data, with FLAC for PCM audio and 64 KiB blocks); FLAC is required in dwarfs. Window-log and strategy options are not verified with the writer.
 12. Revision unmounts the old archive and clears its overlay after the new archive exists. See docs/archive_creation.md.
 10. Copy-up is file-level, in one step, and happens on the first write for POSIX descriptors. Stdio write opens of archive files copy up on the first write where the platform has a callback stream (glibc, macOS, FreeBSD), and at open on Windows. Metadata changes copy up files only; only modification times are stored.
@@ -78,7 +76,6 @@ Nothing is open that is in scope. Accepted behaviour, not work items:
 - The stdio and POSIX wrappers are not `[[nodiscard]]` (they mirror C).
 - Stdio write opens of archive files copy up on the first write where the platform has a callback stream (glibc, macOS, FreeBSD). On Windows they copy up at open. A `w` open truncates, so it copies up at open everywhere.
 - Archive creation and revision are in-process with the dwarfs writer (no `mkdwarfs` binary), on all three platforms.
-- Signal cleanup is best effort; SIGKILL leaves a stale lock, which the next mount takes over.
 - Overlay stem collisions: archives with the same stem share one overlay directory.
 - Archive descriptor numbers are never reused.
 - Windows archive stdio copies the file to a temporary file (see `docs/WINDOWS_STDIO_PLAN.md`). The copy is the archive file's size. `std::ifstream` calls the CRT directly; the vendoring tool rewrites declarations to `file_istream`.

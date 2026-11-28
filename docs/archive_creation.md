@@ -36,7 +36,7 @@ modification times, symlinks and contents are preserved; no owners are stored.
 
 1. Requires an archive mounted at exactly `mountpoint` with a non-empty overlay. Otherwise `no_changes` or `mount_not_found`.
 2. Writes `<stem>-revN<ext>` next to the archive with `create_archive_from_view`. The view is still mounted.
-3. Unmounts (which releases the overlay lock) and clears the old overlay's `data/`, `whiteouts/` and `opaque/`.
+3. Unmounts and clears the old overlay's `data/`, `whiteouts/` and `opaque/`.
 4. Returns the new archive path. The caller mounts it to continue.
 
 Naming: the stem is the archive file name up to its first dot, as in the overlay rule.

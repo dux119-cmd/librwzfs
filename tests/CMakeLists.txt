@@ -50,7 +50,6 @@ set(RWZFS_TEST_SOURCES
   overlay/cow_test.cpp
   overlay/overlay_integration_test.cpp
   overlay/overlay_metadata_test.cpp
-  overlay/lock_test.cpp
   overlay/flatten_test.cpp
   archive/revision_name_test.cpp
   archive/create_source_test.cpp)

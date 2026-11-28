@@ -36,7 +36,6 @@ TEST(OverlayCleanup, UnwrittenArchiveLeavesNoOverlayDirectory)
 	{
 		auto session = rwz::session::open(*made, options);
 		ASSERT_TRUE(session.has_value());
-		EXPECT_TRUE(fs::exists(overlay_of(*made, *options.overlay_root))); // the lock file, while mounted
 	} // closed: no writes
 	EXPECT_FALSE(fs::exists(overlay_of(*made, *options.overlay_root)));
 }

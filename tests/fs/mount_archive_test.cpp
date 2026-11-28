@@ -117,21 +117,11 @@ TEST_F(MountArchive, FixtureMountCreatesOverlayDirectoryNamedFromStem)
 	EXPECT_EQ(r->overlay, expected);
 }
 
-TEST_F(MountArchive, SecondMountOfSameArchiveIsInUse)
+TEST_F(MountArchive, UnmountThenRemountSucceeds)
 {
 	ASSERT_EQ(rwz::mount_archive(kFixtureArchive, RWZ_ROOT "", options()),
 	          rwz::MountError::None);
-	EXPECT_EQ(rwz::mount_archive(kFixtureArchive, RWZ_ROOT "/second", options()),
-	          rwz::MountError::ArchiveInUse);
-}
-
-TEST_F(MountArchive, UnmountReleasesLockSoRemountSucceeds)
-{
-	ASSERT_EQ(rwz::mount_archive(kFixtureArchive, RWZ_ROOT "", options()),
-	          rwz::MountError::None);
-	EXPECT_TRUE(fs::exists(writes_.path() / "fixture-writes" / ".rwz.lock"));
 	EXPECT_TRUE(rwz::unmount_archive(RWZ_ROOT ""));
-	EXPECT_FALSE(fs::exists(writes_.path() / "fixture-writes" / ".rwz.lock"));
 	EXPECT_EQ(rwz::mount_archive(kFixtureArchive, RWZ_ROOT "", options()),
 	          rwz::MountError::None);
 }

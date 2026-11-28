@@ -75,6 +75,18 @@ int chdir(const char* path);
 // METADATA (new). Archive files with an overlay are copied up before the change.
 // Directories cannot change permissions or times through these calls (EPERM).
 int chmod(const char* path, mode_t mode);
+
+// METADATA-2 (new). Descriptors: an overlay or host descriptor is an OS
+// descriptor and passes through. An archive descriptor is read-only: fstat
+// reports the entry; ftruncate fails with EINVAL (not open for writing);
+// futimens fails with EPERM (times are not changed through an archive); the
+// extended attribute calls fail with ENOTSUP (an archive has none). getxattr on
+// an archive path also fails with ENOTSUP.
+int fstat(int fd, struct stat* buf);
+int ftruncate(int fd, off_t length);
+int futimens(int fd, const struct timespec times[2]);
+int fsetxattr(int fd, const char* name, const void* value, size_t size, int flags);
+ssize_t getxattr(const char* path, const char* name, void* value, size_t size);
 int utimensat(int dirfd, const char* path, const struct timespec times[2], int flags);
 // POSIX-20 (1x)
 int glob(const char* pattern, int flags, int (*errfunc)(const char*, int),

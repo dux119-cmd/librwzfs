@@ -38,6 +38,11 @@ void copy(const path& from, const path& to,
 [[nodiscard]] bool is_empty(const path& p, std::error_code& ec);
 // FS-11 (5x)
 void permissions(const path& p, std::filesystem::perms perms, std::error_code& ec);
+// Same as std::filesystem::permissions with options (replace, add, remove).
+// Archive files take the result through the overlay; archive directories
+// refuse, as the one-argument form does.
+void permissions(const path& p, std::filesystem::perms perms,
+                 std::filesystem::perm_options opts, std::error_code& ec);
 // FS-12 (4x)
 [[nodiscard]] bool is_symlink(const path& p, std::error_code& ec);
 [[nodiscard]] bool is_symlink(const path& p);

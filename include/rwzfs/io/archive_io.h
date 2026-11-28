@@ -37,6 +37,7 @@ using route = rwz::fs::mounts::route;
 [[nodiscard]] off_t seek(int fd, off_t offset, int whence);
 [[nodiscard]] int close(int fd);
 [[nodiscard]] int fsync(int fd);
+[[nodiscard]] int fstat(int fd, struct stat* buf);
 [[nodiscard]] char* realpath(const route& r, char* resolved);
 [[nodiscard]] DIR* opendir(const route& r);
 [[nodiscard]] struct dirent* readdir(DIR* dir);

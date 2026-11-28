@@ -44,6 +44,8 @@ POSIX_FUNCS = {
     "open", "close", "read", "write", "lseek", "fsync", "stat", "ioctl", "unlink", "mmap",
     "realpath", "opendir", "readdir", "closedir", "mkdir", "rmdir", "truncate", "access",
     "getcwd", "glob", "chdir", "chmod", "utimensat",
+    # METADATA-2: descriptor calls and extended attributes (see include/rwzfs/io/posix.h)
+    "fstat", "ftruncate", "futimens", "fsetxattr", "getxattr",
 }
 STDIO_FUNCS = {"fopen", "fread", "fwrite", "fseek", "fseeko", "ftello", "ftell", "fflush", "fclose", "remove", "rename",
                # MSVC and 64-bit spellings: rewritten to the library's wrappers (see STDIO_SYNONYMS)
@@ -53,8 +55,15 @@ STDIO_SYNONYMS = {"fopen64": "fopen", "_fseeki64": "fseeko", "fseeki64": "fseeko
                   "_ftelli64": "ftello", "ftelli64": "ftello", "_wfopen": "wfopen", "_wfopen_s": "wfopen_s"}
 WIN32_FUNCS = {
     "CreateFileW": "create_file", "ReadFile": "read_file", "SetFilePointer": "set_file_pointer",
-    "FindFirstFileW": "find_first_file", "CreateDirectoryW": "create_directory",
-    "CloseHandle": "close_handle",
+    "FindFirstFileW": "find_first_file", "FindNextFileW": "find_next_file", "FindClose": "find_close",
+    "CreateDirectoryW": "create_directory", "CloseHandle": "close_handle",
+    "DeleteFileW": "delete_file", "RemoveDirectoryW": "remove_directory",
+    # METADATA-3: handle, attribute, rename and temporary-file calls (see include/rwzfs/io/win32.h)
+    "WriteFile": "write_file", "GetFileSize": "get_file_size", "SetEndOfFile": "set_end_of_file",
+    "GetFileTime": "get_file_time", "SetFileTime": "set_file_time",
+    "GetFileAttributesW": "get_file_attributes", "SetFileAttributesW": "set_file_attributes",
+    "PathFileExistsW": "path_file_exists", "MoveFileW": "move_file", "MoveFileExW": "move_file_ex",
+    "GetTempFileNameW": "get_temp_file_name",
 }
 
 # Functions whose names are common in other code. Unqualified calls are rewritten only when the
@@ -99,7 +108,7 @@ HEADER_SYMBOLS["cstdio"] = HEADER_SYMBOLS["stdio.h"]
 # std::filesystem functions the library provides as rwz::fs (same names, error_code last).
 FS_FUNCS = {
     "exists", "status", "copy", "create_directories", "is_regular_file", "is_directory",
-    "absolute", "canonical", "directory_iterator", "is_empty", "permissions", "is_symlink",
+    "absolute", "canonical", "directory_iterator", "recursive_directory_iterator", "is_empty", "permissions", "is_symlink",
     "equivalent", "current_path", "read_symlink", "create_directory", "space",
     "recursive_directory_iterator", "proximate", "last_write_time", "remove_all", "resize_file",
     "remove", "rename",
@@ -136,7 +145,7 @@ DEFAULT_EXCLUDES = {"build", ".git", "external", "third_party"}
 # std::filesystem functions the library provides as rwz::fs (same names, error_code last).
 FS_FUNCS = {
     "exists", "status", "copy", "create_directories", "is_regular_file", "is_directory",
-    "absolute", "canonical", "directory_iterator", "is_empty", "permissions", "is_symlink",
+    "absolute", "canonical", "directory_iterator", "recursive_directory_iterator", "is_empty", "permissions", "is_symlink",
     "equivalent", "current_path", "read_symlink", "create_directory", "space",
     "recursive_directory_iterator", "proximate", "last_write_time", "remove_all", "resize_file",
     "remove", "rename",

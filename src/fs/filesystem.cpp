@@ -359,6 +359,33 @@ void permissions(const path& in, stdfs::perms perms, std::error_code& ec)
 	stdfs::permissions(p, perms, ec);
 }
 
+void permissions(const path& in, stdfs::perms prms, stdfs::perm_options opts,
+                 std::error_code& ec)
+{
+	using po     = stdfs::perm_options;
+	const auto p = resolve(in, ec);
+	if (ec) {
+		return;
+	}
+	if (!archive_route(p)) {
+		stdfs::permissions(p, prms, opts, ec);
+		return;
+	}
+	// The archive: work out the resulting bits from the current ones, then
+	// set them as the one-argument form does.
+	const auto current = rwz::fs::status(in, ec).permissions();
+	if (ec) {
+		return;
+	}
+	stdfs::perms next = prms;
+	if ((opts & po::add) != stdfs::perm_options{}) {
+		next = current | prms;
+	} else if ((opts & po::remove) != stdfs::perm_options{}) {
+		next = current & ~prms;
+	}
+	rwz::fs::permissions(in, next, ec);
+}
+
 bool is_symlink(const path& in, std::error_code& ec)
 {
 	const auto p = resolve_no_follow(in, ec);

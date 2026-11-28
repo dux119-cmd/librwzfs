@@ -45,6 +45,30 @@ namespace rwz::win32 {
 // directory (archive plus overlay), with "." and "..". Directory handles from
 // create_file are ERROR_NOT_SUPPORTED. Failure values follow each Win32 function.
 
+// METADATA-3 (new). Handles: an archive read handle (a table handle) refuses
+// writes, sizes, and time changes, and answers reads of its size and times from
+// the entry. Overlay and host handles are OS handles and pass through. Paths:
+// archive paths resolve through the overlay, as the file calls do; host paths
+// pass through.
+[[nodiscard]] bool write_file(void* handle, const void* buf, std::uint32_t count,
+                              std::uint32_t* written, void* overlapped);
+[[nodiscard]] std::uint32_t get_file_size(void* handle, std::uint32_t* high);
+[[nodiscard]] bool set_end_of_file(void* handle);
+[[nodiscard]] bool get_file_time(void* handle, void* creation, void* access,
+                                 void* write);
+[[nodiscard]] bool set_file_time(void* handle, const void* creation,
+                                 const void* access, const void* write);
+[[nodiscard]] std::uint32_t get_file_attributes(const wchar_t* path); // INVALID_FILE_ATTRIBUTES
+                                                                      // on failure
+[[nodiscard]] bool set_file_attributes(const wchar_t* path, std::uint32_t attributes);
+[[nodiscard]] bool path_file_exists(const wchar_t* path);
+[[nodiscard]] bool move_file(const wchar_t* from, const wchar_t* to);
+[[nodiscard]] bool move_file_ex(const wchar_t* from, const wchar_t* to,
+                                std::uint32_t flags);
+[[nodiscard]] std::uint32_t get_temp_file_name(const wchar_t* dir,
+                                               const wchar_t* prefix,
+                                               std::uint32_t unique, wchar_t* out);
+
 } // namespace rwz::win32
 
 #endif // defined(_WIN32)

@@ -25,6 +25,7 @@ struct open_file {
 	std::uint64_t inode{0};
 	std::uint64_t size{0};
 	std::uint64_t offset{0};
+	rwz::archive::entry info{}; // the entry at open: what fstat reports
 };
 
 struct open_dir {
@@ -160,7 +161,7 @@ int open(const route& r, int flags)
 
 	const std::scoped_lock lock(state_mutex());
 	const int fd = next_fd()++;
-	files().emplace(fd, open_file{r.backend, e->inode, e->size, 0});
+	files().emplace(fd, open_file{r.backend, e->inode, e->size, 0, *e});
 	return fd;
 }
 
@@ -224,6 +225,17 @@ int fsync(int fd)
 {
 	const std::scoped_lock lock(state_mutex());
 	return files().contains(fd) ? 0 : fail(EBADF);
+}
+
+int fstat(int fd, struct stat* buf)
+{
+	const std::scoped_lock lock(state_mutex());
+	const auto it = files().find(fd);
+	if (it == files().end()) {
+		return fail(EBADF);
+	}
+	fill_stat(it->second.info, buf);
+	return 0;
 }
 
 char* realpath(const route& r, char* resolved)

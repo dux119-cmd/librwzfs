@@ -10,6 +10,9 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
+#if defined(__linux__) || defined(__APPLE__)
+#include <sys/xattr.h>
+#endif
 
 #include <cerrno>
 #include <cstdlib>
@@ -304,6 +307,78 @@ int fsync(int fd)
 		return ov::fsync(fd);
 	}
 	return aio::is_fd(fd) ? aio::fsync(fd) : ::fsync(fd);
+}
+
+// METADATA-2: see posix.h for the rules on archive descriptors.
+int fstat(int fd, struct stat* buf)
+{
+	if (!ov::owns(fd) && aio::is_fd(fd)) {
+		return aio::fstat(fd, buf);
+	}
+	return ::fstat(fd, buf);
+}
+
+int ftruncate(int fd, off_t length)
+{
+	if (!ov::owns(fd) && aio::is_fd(fd)) {
+		errno = EINVAL; // archive descriptors are not open for writing
+		return -1;
+	}
+	return ::ftruncate(fd, length);
+}
+
+int futimens(int fd, const struct timespec times[2])
+{
+	if (!ov::owns(fd) && aio::is_fd(fd)) {
+		errno = EPERM; // times are not changed through an archive
+		               // descriptor
+		return -1;
+	}
+	return ::futimens(fd, times);
+}
+
+int fsetxattr(int fd, const char* name, const void* value, size_t size, int flags)
+{
+	if (!ov::owns(fd) && aio::is_fd(fd)) {
+		errno = ENOTSUP; // an archive has no extended attributes
+		return -1;
+	}
+#if defined(__APPLE__)
+	return ::fsetxattr(fd, name, value, size, 0, flags);
+#elif defined(__linux__)
+	return ::fsetxattr(fd, name, value, size, flags);
+#else
+	(void)fd;
+	(void)name;
+	(void)value;
+	(void)size;
+	(void)flags;
+	errno = ENOTSUP;
+	return -1;
+#endif
+}
+
+ssize_t getxattr(const char* path, const char* name, void* value, size_t size)
+{
+	const auto p = resolved(path);
+	if (!p) {
+		return -1;
+	}
+	if (rwz::fs::mounts::find(*p)) {
+		errno = ENOTSUP; // an archive path has no extended attributes
+		return -1;
+	}
+#if defined(__APPLE__)
+	return ::getxattr(p->c_str(), name, value, size, 0, 0);
+#elif defined(__linux__)
+	return ::getxattr(p->c_str(), name, value, size);
+#else
+	(void)name;
+	(void)value;
+	(void)size;
+	errno = ENOTSUP;
+	return -1;
+#endif
 }
 
 // POSIX-19 / CWD-04

@@ -12,6 +12,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -49,6 +50,8 @@ struct archive_handle {
 	std::uint64_t inode{0};
 	std::uint64_t size{0};
 	std::uint64_t offset{0};
+	std::int64_t mtime{0}; // the entry's modification time, seconds since
+	                       // the Unix epoch
 	bool directory{false}; // a directory handle: reads and seeks fail, as
 	                       // on Windows
 };
@@ -165,6 +168,7 @@ void* create_file(const wchar_t* name, std::uint32_t access,
 		}
 		archive_handle h;
 		h.directory   = true;
+		h.mtime       = existing->info.mtime;
 		const auto id = allocate_id();
 		std::lock_guard<std::mutex> lock(table_mutex());
 		table().emplace(id, std::move(h));
@@ -214,6 +218,7 @@ void* create_file(const wchar_t* name, std::uint32_t access,
 	archive_handle h;
 	h.backend     = r->backend;
 	h.inode       = n->info.inode;
+	h.mtime       = n->info.mtime;
 	h.size        = n->info.size;
 	const auto id = allocate_id();
 	std::lock_guard<std::mutex> lock(table_mutex());
@@ -600,6 +605,274 @@ bool close_handle(void* handle)
 		}
 	}
 	return CloseHandle(static_cast<HANDLE>(handle)) != 0;
+}
+
+// ---- METADATA-3
+// -----------------------------------------------------------------------------------------------------
+
+namespace {
+
+// True for a handle the archive layer issued (a table handle). Overlay and host
+// handles are OS handles.
+bool is_archive_handle(void* handle)
+{
+	std::lock_guard<std::mutex> lock(table_mutex());
+	return table().contains(from_handle(handle));
+}
+
+} // namespace
+
+bool write_file(void* handle, const void* buf, std::uint32_t count,
+                std::uint32_t* written, void* overlapped)
+{
+	if (is_archive_handle(handle)) {
+		SetLastError(ERROR_ACCESS_DENIED); // archive files are read-only
+		return false;
+	}
+	DWORD n       = 0;
+	const BOOL ok = ::WriteFile(static_cast<HANDLE>(handle),
+	                            buf,
+	                            count,
+	                            &n,
+	                            static_cast<LPOVERLAPPED>(overlapped));
+	if (written != nullptr) {
+		*written = static_cast<std::uint32_t>(n);
+	}
+	return ok != FALSE;
+}
+
+std::uint32_t get_file_size(void* handle, std::uint32_t* high)
+{
+	{
+		std::lock_guard<std::mutex> lock(table_mutex());
+		const auto it = table().find(from_handle(handle));
+		if (it != table().end()) {
+			if (high != nullptr) {
+				*high = static_cast<std::uint32_t>(
+				        it->second.size >> 32);
+			}
+			SetLastError(NO_ERROR);
+			return static_cast<std::uint32_t>(it->second.size &
+			                                  0xffffffffu);
+		}
+	}
+	return ::GetFileSize(static_cast<HANDLE>(handle),
+	                     reinterpret_cast<DWORD*>(high));
+}
+
+bool set_end_of_file(void* handle)
+{
+	if (is_archive_handle(handle)) {
+		SetLastError(ERROR_ACCESS_DENIED);
+		return false;
+	}
+	return ::SetEndOfFile(static_cast<HANDLE>(handle)) != FALSE;
+}
+
+bool get_file_time(void* handle, void* creation, void* access, void* write)
+{
+	{
+		std::lock_guard<std::mutex> lock(table_mutex());
+		const auto it = table().find(from_handle(handle));
+		if (it != table().end()) {
+			// Archives keep only the modification time: creation
+			// and access times are reported as zero.
+			if (creation != nullptr) {
+				*static_cast<FILETIME*>(creation) = {};
+			}
+			if (access != nullptr) {
+				*static_cast<FILETIME*>(access) = {};
+			}
+			if (write != nullptr) {
+				*static_cast<FILETIME*>(write) = filetime_of(
+				        it->second.mtime);
+			}
+			return true;
+		}
+	}
+	return ::GetFileTime(static_cast<HANDLE>(handle),
+	                     static_cast<FILETIME*>(creation),
+	                     static_cast<FILETIME*>(access),
+	                     static_cast<FILETIME*>(write)) != FALSE;
+}
+
+bool set_file_time(void* handle, const void* creation, const void* access,
+                   const void* write)
+{
+	if (is_archive_handle(handle)) {
+		SetLastError(ERROR_ACCESS_DENIED); // times are not changed
+		                                   // through an archive
+		return false;
+	}
+	return ::SetFileTime(static_cast<HANDLE>(handle),
+	                     static_cast<const FILETIME*>(creation),
+	                     static_cast<const FILETIME*>(access),
+	                     static_cast<const FILETIME*>(write)) != FALSE;
+}
+
+std::uint32_t get_file_attributes(const wchar_t* path)
+{
+	std::optional<rwz::fs::mounts::route> r;
+	switch (classify(path, r)) {
+	case route_kind::invalid:
+		SetLastError(ERROR_INVALID_NAME);
+		return INVALID_FILE_ATTRIBUTES;
+	case route_kind::host: return ::GetFileAttributesW(path);
+	case route_kind::archive: break;
+	}
+	if (!r->backend) {
+		SetLastError(ERROR_NOT_SUPPORTED);
+		return INVALID_FILE_ATTRIBUTES;
+	}
+	const auto n = cow::lookup(cow::layer_of(*r));
+	if (!n) {
+		SetLastError(ERROR_FILE_NOT_FOUND);
+		return INVALID_FILE_ATTRIBUTES;
+	}
+	if (n->where == cow::origin::overlay) {
+		return ::GetFileAttributesW(n->host.wstring().c_str());
+	}
+	std::uint32_t attributes = n->info.type == rwz::archive::kind::directory
+	                                 ? FILE_ATTRIBUTE_DIRECTORY
+	                                 : FILE_ATTRIBUTE_NORMAL;
+	if ((n->info.mode & 0200u) == 0) {
+		attributes |= FILE_ATTRIBUTE_READONLY;
+	}
+	return attributes;
+}
+
+bool set_file_attributes(const wchar_t* path, std::uint32_t attributes)
+{
+	std::optional<rwz::fs::mounts::route> r;
+	switch (classify(path, r)) {
+	case route_kind::invalid:
+		SetLastError(ERROR_INVALID_NAME);
+		return false;
+	case route_kind::host:
+		return ::SetFileAttributesW(path, attributes) != FALSE;
+	case route_kind::archive: break;
+	}
+	if (!r->backend) {
+		SetLastError(ERROR_NOT_SUPPORTED);
+		return false;
+	}
+	if (r->overlay.empty()) {
+		SetLastError(ERROR_WRITE_PROTECT);
+		return false;
+	}
+	const auto l = cow::layer_of(*r);
+	const auto n = cow::lookup(l);
+	if (!n) {
+		SetLastError(ERROR_FILE_NOT_FOUND);
+		return false;
+	}
+	if (n->info.type == rwz::archive::kind::directory) {
+		SetLastError(ERROR_ACCESS_DENIED); // as the POSIX side:
+		                                   // directories refuse
+		                                   // attribute changes
+		return false;
+	}
+	// The read-only attribute is the owner-write bit: clear it, or set it
+	// back.
+	std::uint32_t mode = n->info.mode & 07777u;
+	if ((attributes & FILE_ATTRIBUTE_READONLY) != 0) {
+		mode &= ~0222u;
+	} else {
+		mode |= 0200u;
+	}
+	const auto ec = cow::set_mode(l, mode);
+	if (ec) {
+		SetLastError(win_error_of(ec));
+		return false;
+	}
+	return true;
+}
+
+bool path_file_exists(const wchar_t* path)
+{
+	return get_file_attributes(path) != INVALID_FILE_ATTRIBUTES;
+}
+
+bool move_file_ex(const wchar_t* from, const wchar_t* to, std::uint32_t flags)
+{
+	std::optional<rwz::fs::mounts::route> rf;
+	std::optional<rwz::fs::mounts::route> rt;
+	const auto kf = classify(from, rf);
+	const auto kt = classify(to, rt);
+	if (kf == route_kind::invalid || kt == route_kind::invalid) {
+		SetLastError(ERROR_INVALID_NAME);
+		return false;
+	}
+	if (kf == route_kind::host && kt == route_kind::host) {
+		return ::MoveFileExW(from, to, flags) != FALSE;
+	}
+	if (kf != route_kind::archive || kt != route_kind::archive) {
+		SetLastError(ERROR_NOT_SAME_DEVICE); // an archive and the host
+		                                     // are different volumes
+		return false;
+	}
+	// Within the archive: as MoveFileEx, an existing target is replaced
+	// only when asked to.
+	if (cow::lookup(cow::layer_of(*rt)) &&
+	    (flags & MOVEFILE_REPLACE_EXISTING) == 0) {
+		SetLastError(ERROR_ALREADY_EXISTS);
+		return false;
+	}
+	const auto ec = cow::rename_file(cow::layer_of(*rf), cow::layer_of(*rt));
+	if (ec) {
+		SetLastError(win_error_of(ec));
+		return false;
+	}
+	return true;
+}
+
+bool move_file(const wchar_t* from, const wchar_t* to)
+{
+	return move_file_ex(from, to, 0);
+}
+
+std::uint32_t get_temp_file_name(const wchar_t* dir, const wchar_t* prefix,
+                                 std::uint32_t unique, wchar_t* out)
+{
+	std::optional<rwz::fs::mounts::route> r;
+	const auto kind = classify(dir, r);
+	if (kind == route_kind::host) {
+		return ::GetTempFileNameW(dir, prefix, unique, out);
+	}
+	if (kind == route_kind::invalid) {
+		SetLastError(ERROR_INVALID_NAME);
+		return 0;
+	}
+	// An archive folder: try names until one can be created exclusively
+	// (CREATE_NEW), in the overlay.
+	std::wstring folder(dir);
+	if (!folder.empty() && folder.back() != L'\\' && folder.back() != L'/') {
+		folder += L'\\';
+	}
+	std::uint32_t number = unique != 0 ? unique : (GetTickCount() & 0xffffu);
+	for (int attempt = 0; attempt < 0x10000; ++attempt, ++number) {
+		std::wostringstream hex;
+		hex << std::hex << (number & 0xffffu);
+		const std::wstring name = folder + prefix + hex.str() + L".TMP";
+		void* handle            = create_file(name.c_str(),
+		                                      GENERIC_WRITE,
+		                                      0,
+		                                      nullptr,
+		                                      CREATE_NEW,
+		                                      FILE_ATTRIBUTE_NORMAL,
+		                                      nullptr);
+		if (handle != INVALID_HANDLE_VALUE) {
+			close_handle(handle);
+			std::wcsncpy(out, name.c_str(), MAX_PATH - 1);
+			out[MAX_PATH - 1] = L'\0';
+			return number;
+		}
+		if (GetLastError() != ERROR_FILE_EXISTS) {
+			return 0;
+		}
+	}
+	SetLastError(ERROR_FILE_EXISTS);
+	return 0;
 }
 
 } // namespace rwz::win32

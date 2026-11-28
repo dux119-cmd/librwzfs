@@ -82,7 +82,7 @@ TEST_F(Win32Metadata, ArchiveHandleReportsSizeAndRefusesWrites)
 	ASSERT_NE(handle, INVALID_HANDLE_VALUE);
 	EXPECT_EQ(rwz::win32::get_file_size(handle, nullptr), 7u);
 
-	DWORD written = 0;
+	std::uint32_t written = 0;
 	EXPECT_FALSE(rwz::win32::write_file(handle, "x", 1, &written, nullptr));
 	EXPECT_EQ(GetLastError(), ERROR_ACCESS_DENIED);
 	EXPECT_FALSE(rwz::win32::set_end_of_file(handle));

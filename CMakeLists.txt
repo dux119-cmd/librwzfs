@@ -45,6 +45,12 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+if(MSVC)
+  # C4514 ("unreferenced inline function has been removed") fires for every header-only inline function in the
+  # library; it is informational, not a defect.
+  add_compile_options(/wd4514)
+endif()
+
 # ---- What to build ----------------------------------------------------------------
 option(RWZFS_BUILD_TESTS "Build the test suite" ${PROJECT_IS_TOP_LEVEL})
 option(RWZFS_BUILD_EXAMPLES "Build the examples and tools" ${PROJECT_IS_TOP_LEVEL})

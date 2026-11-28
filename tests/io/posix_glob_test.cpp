@@ -1,6 +1,7 @@
 // rwz::posix::glob and globfree over a mounted archive: the call a caller makes
 // (GLOB_TILDE, sorted results), no matches, and releasing the results. Uses a
 // fake archive, so it runs in both builds.
+#if !defined(_WIN32) // POSIX calls (glob.h, unistd.h): not on Windows
 #include <gtest/gtest.h>
 
 #include <glob.h>
@@ -80,3 +81,5 @@ TEST_F(PosixGlob, HostPatternsStillWork)
 	ASSERT_EQ(found.gl_pathc, 1u);
 	rwz::posix::globfree(&found);
 }
+
+#endif // !defined(_WIN32)

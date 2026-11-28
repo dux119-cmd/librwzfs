@@ -2,6 +2,7 @@
 // fsetxattr, getxattr, and the std::filesystem::permissions overload with
 // options. Archive files, host files and overlay files. A fake archive, so it
 // runs in both builds.
+#if !defined(_WIN32) // POSIX calls (glob.h, unistd.h): not on Windows
 #include <gtest/gtest.h>
 
 #include <fcntl.h>
@@ -135,3 +136,5 @@ TEST_F(PosixDescriptors, PermissionsReplaceSetsTheBitsExactly)
 	EXPECT_EQ(rwz::fs::status(file, ec).permissions() & sfs::perms::group_all,
 	          sfs::perms::none);
 }
+
+#endif // !defined(_WIN32)

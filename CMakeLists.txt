@@ -46,10 +46,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(MSVC)
-  # Informational MSVC warnings, not defects: C4514 (an unused header-only inline function was removed) and C4820
-  # (padding added after a member). Padding is a layout detail; reordering members to avoid it would only hurt
-  # readability, so it is left alone.
-  add_compile_options(/wd4514 /wd4820)
+  # Informational MSVC warnings (level 4), not defects. They report the compiler's own inlining and layout choices:
+  #   C4514  an unused header-only inline function was removed
+  #   C4710  a function was not inlined        C4711  a function was selected for inline expansion
+  #   C4820  padding was added after a member  (a layout detail; reordering members would hurt readability)
+  add_compile_options(/wd4514 /wd4710 /wd4711 /wd4820)
 endif()
 
 # ---- What to build ----------------------------------------------------------------

@@ -50,7 +50,8 @@ if(MSVC)
   #   C4514  an unused header-only inline function was removed
   #   C4710  a function was not inlined        C4711  a function was selected for inline expansion
   #   C4820  padding was added after a member  (a layout detail; reordering members would hurt readability)
-  add_compile_options(/wd4514 /wd4710 /wd4711 /wd4820)
+  #   C5045  Spectre mitigation note (only with /Qspectre, which is opt-in)
+  add_compile_options(/wd4514 /wd4710 /wd4711 /wd4820 /wd5045)
 endif()
 
 # ---- What to build ----------------------------------------------------------------

@@ -331,9 +331,13 @@ std::expected<extract_stats, extract_error> extract_archive(
 	auto opened = session::open(archive, options);
 	if (!opened) {
 		switch (opened.error()) {
+		case MountError::None:
 		case MountError::ArchiveNotFound:
+		case MountError::MountPointInvalid:
+		case MountError::OpenFailed:
+		case MountError::WriteRootInvalid:
+		case MountError::WriteRootUnavailable:
 			return std::unexpected(extract_error::source_missing);
-		default: return std::unexpected(extract_error::source_missing);
 		}
 	}
 

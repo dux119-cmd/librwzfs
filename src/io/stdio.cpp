@@ -254,6 +254,7 @@ std::error_code materialize_lazy(lazy_state& st)
 }
 
 // Repositions the stream. Returns the new offset, or nullopt with errno set.
+#if !defined(_WIN32) // used by the POSIX cookie callbacks only
 std::optional<std::uint64_t> seek_lazy(lazy_state& st, long long offset, int whence)
 {
 	long long base = 0;
@@ -288,6 +289,7 @@ std::optional<std::uint64_t> seek_lazy(lazy_state& st, long long offset, int whe
 	}
 	return st.offset;
 }
+#endif // !defined(_WIN32)
 
 // Reads come from the archive until the file is copied up; then from the
 // overlay copy.

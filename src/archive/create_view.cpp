@@ -354,6 +354,12 @@ private:
 // merged view. Host paths (no mount) fall through to the generic implementation.
 class view_os_access final : public dw::os_access_generic {
 public:
+	view_os_access()                                 = default;
+	view_os_access(const view_os_access&)            = delete;
+	view_os_access& operator=(const view_os_access&) = delete;
+	view_os_access(view_os_access&&)                 = delete;
+	view_os_access& operator=(view_os_access&&)      = delete;
+
 	std::unique_ptr<dw::dir_reader> opendir(const std::filesystem::path& path) const override
 	{
 #if defined(_WIN32)

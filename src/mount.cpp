@@ -69,7 +69,7 @@ std::string to_string(MountError error)
 	case MountError::None: return "none";
 	case MountError::ArchiveNotFound: return "archive not found";
 	case MountError::MountPointInvalid:
-		return "mountpoint must be at or under archive root";
+		return "mountpoint must not be the filesystem root";
 	case MountError::OpenFailed: return "failed to open archive";
 	case MountError::WriteRootInvalid:
 		return "write root cannot be resolved";

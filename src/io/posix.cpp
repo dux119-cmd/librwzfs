@@ -2,6 +2,8 @@
 
 #if !defined(_WIN32)
 
+#include <cassert>
+
 #include <dirent.h>
 #include <fcntl.h>
 #include <glob.h>
@@ -463,6 +465,7 @@ int chdir(const char* path)
 // Archive globbing is not implemented, so archive patterns abort with ENOTSUP.
 int glob(const char* pattern, int flags, int (*errfunc)(const char*, int), glob_t* out)
 {
+	assert(pattern != nullptr && out != nullptr);
 	out->gl_pathc = 0; // valid even when the call fails, so globfree is
 	                   // always safe
 	out->gl_pathv = nullptr;

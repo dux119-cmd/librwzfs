@@ -227,10 +227,12 @@ struct lazy_state {
 	                           // copied up
 };
 
+#if !defined(_WIN32) // used by the POSIX lazy-stream helpers only
 std::error_code errc_of(int e)
 {
 	return std::error_code(e, std::generic_category());
 }
+#endif // !defined(_WIN32)
 
 // Copies the file up (once) and opens the overlay copy, positioned at the
 // stream's offset.
@@ -458,6 +460,8 @@ std::FILE* open_lazy(const cow::layer& l, const char* mode,
 // file.
 std::FILE* open_overlay_stream(const route& r, const char* mode)
 {
+	assert(!r.overlay.empty() && mode != nullptr); // called only for a route
+	                                               // with an overlay (fopen)
 	const auto l = cow::layer_of(r);
 	if (!has_write_intent(mode)) {
 		const auto n = cow::lookup(l);
@@ -540,6 +544,7 @@ int wfopen_s(std::FILE** file, const wchar_t* path, const wchar_t* mode)
 
 std::FILE* fopen(const char* path, const char* mode)
 {
+	assert(path != nullptr && mode != nullptr);
 	const auto p = resolved(path);
 	if (!p) {
 		return nullptr;
@@ -599,6 +604,7 @@ off_t ftello(std::FILE* stream)
 // STDIO-09
 int fclose(std::FILE* stream)
 {
+	assert(stream != nullptr); // fclose(NULL) is undefined behaviour in C
 #if defined(_WIN32)
 	std::filesystem::path copy;
 	{

@@ -2,6 +2,7 @@
 
 #if !defined(_WIN32)
 
+#include <cassert>
 #include <fnmatch.h>
 
 #include <algorithm>
@@ -86,6 +87,11 @@ int fill(const std::vector<std::string>& paths, glob_t* out)
 
 int glob(const stdfs::path& absolute_pattern, int flags, glob_t* out)
 {
+	assert(absolute_pattern.is_absolute() && out != nullptr); // reached
+	                                                          // only for an
+	                                                          // archive
+	                                                          // path
+	                                                          // (absolute)
 	// Valid on every return path: a caller may release it with globfree
 	// even after an error.
 	out->gl_pathc = 0;

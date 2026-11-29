@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cassert>
 #include <cstdint>
 #include <cwchar>
 #include <filesystem>
@@ -625,6 +626,8 @@ bool is_archive_handle(void* handle)
 bool write_file(void* handle, const void* buf, std::uint32_t count,
                 std::uint32_t* written, void* overlapped)
 {
+	assert(buf != nullptr || count == 0); // WriteFile with no buffer is
+	                                      // only valid for an empty write
 	if (is_archive_handle(handle)) {
 		SetLastError(ERROR_ACCESS_DENIED); // archive files are read-only
 		return false;
@@ -712,6 +715,7 @@ bool set_file_time(void* handle, const void* creation, const void* access,
 
 std::uint32_t get_file_attributes(const wchar_t* path)
 {
+	assert(path != nullptr);
 	std::optional<rwz::fs::mounts::route> r;
 	switch (classify(path, r)) {
 	case route_kind::invalid:
@@ -743,6 +747,7 @@ std::uint32_t get_file_attributes(const wchar_t* path)
 
 bool set_file_attributes(const wchar_t* path, std::uint32_t attributes)
 {
+	assert(path != nullptr);
 	std::optional<rwz::fs::mounts::route> r;
 	switch (classify(path, r)) {
 	case route_kind::invalid:
@@ -790,11 +795,13 @@ bool set_file_attributes(const wchar_t* path, std::uint32_t attributes)
 
 bool path_file_exists(const wchar_t* path)
 {
+	assert(path != nullptr);
 	return get_file_attributes(path) != INVALID_FILE_ATTRIBUTES;
 }
 
 bool move_file_ex(const wchar_t* from, const wchar_t* to, std::uint32_t flags)
 {
+	assert(from != nullptr && to != nullptr);
 	std::optional<rwz::fs::mounts::route> rf;
 	std::optional<rwz::fs::mounts::route> rt;
 	const auto kf = classify(from, rf);
@@ -834,6 +841,9 @@ bool move_file(const wchar_t* from, const wchar_t* to)
 std::uint32_t get_temp_file_name(const wchar_t* dir, const wchar_t* prefix,
                                  std::uint32_t unique, wchar_t* out)
 {
+	assert(dir != nullptr && prefix != nullptr && out != nullptr); // out holds
+	                                                               // MAX_PATH
+	                                                               // characters
 	std::optional<rwz::fs::mounts::route> r;
 	const auto kind = classify(dir, r);
 	if (kind == route_kind::host) {

@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <cassert>
 #include <cerrno>
 #include <climits>
 #include <cstring>
@@ -160,6 +161,7 @@ ssize_t read(int fd, void* buf, std::size_t count)
 		return fail(EBADF);
 	}
 	auto& f = it->second;
+	assert(!f.l.overlay.empty()); // an overlay descriptor always has its layer
 	if (!readable(f.flags)) {
 		return fail(EBADF);
 	}
@@ -192,6 +194,7 @@ ssize_t write(int fd, const void* buf, std::size_t count)
 		return fail(EBADF);
 	}
 	auto& f = it->second;
+	assert(!f.l.overlay.empty()); // an overlay descriptor always has its layer
 	if (!writable(f.flags)) {
 		return fail(EBADF);
 	}

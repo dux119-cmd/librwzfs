@@ -1,5 +1,6 @@
 #include "rwzfs/fs/directory.h"
 
+#include <cassert>
 #include <cstdint>
 #include <string>
 #include <system_error>
@@ -202,7 +203,10 @@ directory_iterator& directory_iterator::operator++()
 	if (!valid_) {
 		return *this;
 	}
+	assert(archive_ || host_); // a valid iterator is backed by an archive
+	                           // listing or a host iterator
 	if (archive_) {
+		assert(archive_->children != nullptr);
 		if (++archive_->index < archive_->children->size()) {
 			entry_ = entry_at(*archive_);
 		} else {

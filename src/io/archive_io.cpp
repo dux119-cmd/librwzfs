@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#include <cassert>
 #include <cerrno>
 #include <climits>
 #include <cstdint>
@@ -167,6 +168,7 @@ int open(const route& r, int flags)
 
 ssize_t read(int fd, void* buf, std::size_t count)
 {
+	assert(buf != nullptr || count == 0);
 	open_file f;
 	{
 		const std::scoped_lock lock(state_mutex());
@@ -182,10 +184,16 @@ ssize_t read(int fd, void* buf, std::size_t count)
 	if (ec) {
 		return fail(ec.value());
 	}
+	assert(got <= count); // a backend never returns more than was asked for
 	{
 		const std::scoped_lock lock(state_mutex());
 		if (const auto it = files().find(fd); it != files().end()) {
 			it->second.offset += got;
+			assert(it->second.offset <= it->second.size); // reads
+			                                              // stop at
+			                                              // the end
+			                                              // of the
+			                                              // file
 		}
 	}
 	return static_cast<ssize_t>(got);

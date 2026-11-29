@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <time.h>
 
+#include <cassert>
 #include <cerrno>
 #include <cstring>
 
@@ -92,6 +93,7 @@ std::optional<rwz::archive::entry> entry_of(const stdfs::path& p)
 
 std::error_code set_mode(const stdfs::path& p, std::uint32_t mode_bits)
 {
+	assert(!p.empty());
 	std::error_code ec;
 	stdfs::permissions(p,
 	                   static_cast<stdfs::perms>(mode_bits & 07777),
@@ -102,6 +104,7 @@ std::error_code set_mode(const stdfs::path& p, std::uint32_t mode_bits)
 
 std::error_code set_mtime(const stdfs::path& p, std::int64_t seconds)
 {
+	assert(!p.empty());
 	std::error_code ec;
 	stdfs::last_write_time(p, rwz::fs::from_unix_seconds(seconds), ec);
 	return ec;

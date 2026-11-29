@@ -1,5 +1,6 @@
 #include "rwzfs/fs/resolve.h"
 
+#include <cassert>
 #include <cstddef>
 #include <deque>
 #include <optional>
@@ -46,6 +47,8 @@ std::optional<std::string> archive_link_target(const std::vector<std::string>& c
 stdfs::path resolve_components(const stdfs::path& input, std::error_code& ec,
                                bool follow_final)
 {
+	assert(input.is_absolute()); // resolve_with makes the path absolute
+	                             // before it gets here
 	std::deque<std::string> pending;
 	for (auto& c : detail::components(input.generic_string())) {
 		pending.push_back(c);

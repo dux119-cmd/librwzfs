@@ -1,5 +1,6 @@
 #include "rwzfs/fs/cwd.h"
 
+#include <cassert>
 #include <mutex>
 
 #include "rwzfs/archive/backend.h"
@@ -71,6 +72,7 @@ bool set_archive_cwd(const path& p)
 	}
 	const std::scoped_lock lock(cwd_mutex());
 	cwd_slot() = p.lexically_normal();
+	assert(cwd_slot()->is_absolute());
 	return true;
 }
 

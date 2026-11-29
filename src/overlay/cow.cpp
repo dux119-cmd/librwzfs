@@ -2,6 +2,7 @@
 #include "rwzfs/overlay/host_meta.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cerrno>
 #include <cstdint>
 #include <fstream>
@@ -33,6 +34,9 @@ bool has_overlay(const layer& l)
 // read from the cwd.
 stdfs::path area_path(const layer& l, std::string_view area, std::string_view rel)
 {
+	// No overlay gives an empty path: read-only mounts ask for area paths too.
+	assert(rel.empty() || rel.front() != '/'); // a layer path is relative
+	                                           // to the archive root
 	if (!has_overlay(l)) {
 		return {};
 	}
@@ -128,6 +132,8 @@ void remove_marker(const stdfs::path& p)
 // Writes the archive file's bytes to the overlay path.
 std::error_code copy_up(const layer& l, const rwz::archive::entry& e)
 {
+	// Without an overlay the mutation helpers report a read-only error (see
+	// the mutation functions below).
 	const auto dst = data_of(l, l.rel);
 	std::error_code ec;
 	stdfs::create_directories(dst.parent_path(), ec);

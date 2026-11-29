@@ -1,6 +1,7 @@
 #include "rwzfs/fs/mount_table.h"
 
 #include <algorithm>
+#include <cassert>
 #include <mutex>
 #include <vector>
 
@@ -57,6 +58,9 @@ bool add(const fs::path& mountpoint,
 		return false;
 	}
 	const auto normalized = mountpoint.lexically_normal();
+	// A null backend is a path-only mountpoint (the one-argument add, used
+	// for routing and the working directory).
+	assert(normalized.is_absolute() && normalized.has_relative_path());
 	{
 		const std::scoped_lock lock(table_mutex());
 		const bool taken = std::ranges::any_of(table(), [&](const mount_entry& m) {

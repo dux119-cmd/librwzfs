@@ -1,5 +1,6 @@
 #include "rwzfs/session.h"
 
+#include <cassert>
 #include <chrono>
 #include <cstdio>
 #include <fstream>
@@ -106,6 +107,9 @@ std::expected<session, MountError> session::open(const std::filesystem::path& ar
 		return std::unexpected(MountError::MountPointInvalid);
 	}
 	const auto root = absolute_archive.parent_path() / absolute_archive.stem();
+	assert(root.is_absolute() && root.has_filename()); // the mountpoint
+	                                                   // routes everything
+	                                                   // under it
 	const MountError err = mount_archive(archive, root, mount);
 	if (err != MountError::None) {
 		return std::unexpected(err);
@@ -153,6 +157,7 @@ void session::close() noexcept
 	if (!mounted_) {
 		return;
 	}
+	assert(!root_.empty()); // a mounted session always has its root
 	unmount_archive(root_);
 	mounted_ = false;
 	// An archive that was mounted but never written to leaves no overlay:

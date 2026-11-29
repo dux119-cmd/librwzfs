@@ -1,6 +1,7 @@
 #include "rwzfs/fs/walk.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -35,6 +36,7 @@ std::vector<std::string> components(std::string_view text)
 
 stdfs::path absolute_from(const std::vector<std::string>& parts, std::size_t from)
 {
+	assert(from <= parts.size());
 	const bool drive = !parts.empty() &&
 	                   parts.front().find(':') != std::string::npos;
 	std::string text = drive ? "" : "/";

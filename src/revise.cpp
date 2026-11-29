@@ -1,5 +1,6 @@
 #include "rwzfs/revise.h"
 
+#include <cassert>
 #include <cctype>
 #include <ctime>
 #include <system_error>
@@ -61,6 +62,8 @@ bool overlay_has_changes(const stdfs::path& overlay)
 
 void clear_overlay(const stdfs::path& overlay)
 {
+	assert(!overlay.empty()); // revise_archive returns no_changes for an
+	                          // archive without an overlay
 	std::error_code ec;
 	for (const char* area : {"data", "whiteouts", "opaque"}) {
 		stdfs::remove_all(overlay / area, ec);

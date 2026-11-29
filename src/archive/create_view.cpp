@@ -1,4 +1,5 @@
 #include "rwzfs/archive/create_view.h"
+#include <cassert>
 
 #include "rwzfs/fs/mount_table.h"
 #include "rwzfs/fs/resolve.h"
@@ -506,6 +507,8 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
                                                 const create_options& options,
                                                 std::ostream* log)
 {
+	assert(!output.empty()); // the archive is written to output + ".tmp",
+	                         // then renamed into place
 	auto tmp = output;
 	tmp += ".tmp";
 	{

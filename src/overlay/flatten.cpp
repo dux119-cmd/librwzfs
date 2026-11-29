@@ -1,6 +1,7 @@
 #include "rwzfs/overlay/flatten.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cstdint>
 #include <fstream>
 #include <string>
@@ -135,6 +136,8 @@ std::error_code flatten_dir(const cow::layer& dir, const stdfs::path& host)
 
 std::error_code flatten(const cow::layer& root, const stdfs::path& host_dir)
 {
+	assert(!host_dir.empty()); // the destination is written: an empty path
+	                           // would mean the working directory
 	if (auto err = flatten_dir(root, host_dir)) {
 		return err;
 	}

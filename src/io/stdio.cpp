@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cerrno>
 #include <cstdio>
 #include <filesystem>
@@ -296,6 +297,7 @@ std::optional<std::uint64_t> seek_lazy(lazy_state& st, long long offset, int whe
 // overlay copy.
 long lazy_read_impl(lazy_state& st, char* buf, std::size_t n)
 {
+	assert(buf != nullptr || n == 0);
 	if (!st.readable) {
 		errno = EBADF;
 		return -1;

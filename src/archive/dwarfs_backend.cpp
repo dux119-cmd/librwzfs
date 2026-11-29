@@ -2,7 +2,9 @@
 
 #include <dwarfs/reader/filesystem_options.h>
 
+#include <cassert>
 #include <cstdint>
+#include <limits>
 
 namespace rwz::archive {
 
@@ -60,6 +62,8 @@ std::optional<entry> dwarfs_backend::entry_of(const dwarfs::reader::inode_view& 
 
 std::optional<entry> dwarfs_backend::lookup(std::string_view rel) const
 {
+	assert(rel.empty() || rel.front() != '/'); // archive paths are relative
+	                                           // to the archive root
 	const auto dir_entry = fs_.find(rel);
 	if (!dir_entry) {
 		return std::nullopt;
@@ -70,6 +74,11 @@ std::optional<entry> dwarfs_backend::lookup(std::string_view rel) const
 std::size_t dwarfs_backend::read(std::uint64_t inode, char* buf, std::size_t count,
                                  std::uint64_t offset, std::error_code& ec) const
 {
+	assert(inode <= std::numeric_limits<std::uint32_t>::max()); // dwarfs inode
+	                                                            // numbers
+	                                                            // are 32-bit
+	assert(offset <= static_cast<std::uint64_t>(
+	                         std::numeric_limits<std::int64_t>::max()));
 	return fs_.read(static_cast<std::uint32_t>(inode),
 	                buf,
 	                count,
@@ -97,6 +106,7 @@ std::optional<std::string> dwarfs_backend::link_target(std::string_view rel) con
 
 std::optional<std::vector<child>> dwarfs_backend::list(std::string_view rel) const
 {
+	assert(rel.empty() || rel.front() != '/');
 	const auto dir_entry = fs_.find(rel);
 	if (!dir_entry) {
 		return std::nullopt;

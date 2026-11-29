@@ -58,7 +58,7 @@ A cross-platform (Linux, macOS, BSD, Windows) C++23 library. Applications call i
 5. `close`, `seek`, `write`, `truncate` map to POSIX. `remove`, `rename` map to C stdio.
 6. Directory iterators are wrapper classes with the standard interface.
 7. Archive stdio streams are read-only: callback streams over chunk reads on glibc, macOS and FreeBSD (no copy); a temporary copy on Windows, removed on `fclose`.
-11. Archive creation uses the dwarfs writer library. Default is the dwarfs level-7 profile (zstd:level=21 data, with FLAC for PCM audio, zstd:level=21 for images, and 256 KiB blocks); FLAC is required in dwarfs. Window-log and strategy options are not verified with the writer.
+11. Archive creation uses the dwarfs writer library. Default is the dwarfs level-7 profile (zstd:level=21 data, with FLAC for PCM audio, zstd:level=21 for images, and 512 KiB blocks); FLAC is required in dwarfs. Window-log and strategy options are not verified with the writer.
 12. Revision unmounts the old archive and clears its overlay after the new archive exists. See docs/archive_creation.md.
 10. Copy-up is file-level, in one step, and happens on the first write for POSIX descriptors. Stdio write opens of archive files copy up on the first write where the platform has a callback stream (glibc, macOS, FreeBSD), and at open on Windows. Metadata changes copy up files only; only modification times are stored.
 8. Overlay storage: `mount_options::write_root` is the top-level writable directory. The library creates `<stem>-writes` inside it. Default: `$XDG_STATE_HOME/rwz` when `XDG_STATE_HOME` is an absolute path, else `$HOME/.local/state/rwz` on Linux and BSD; `~/Library/Application Support/rwz` on macOS; `%LOCALAPPDATA%\rwz` on Windows. The archive stem is the file name up to its first dot. See docs/overlay_design.md.
@@ -144,4 +144,4 @@ tests need `-DRWZFS_WITH_DWARFS=ON` with a dwarfs install.
 - Exception: dwarfs-typed members in `dwarfs_backend.h` are initialized in the constructor's initializer list (their types are not default-constructed here).
 
 ## Archive reader tuning
-- dwarfs read-ahead: 64 KiB (`inode_reader.readahead`), set in `src/archive/dwarfs_backend.cpp`. The block cache keeps dwarfs's default (512 MiB). The read-ahead value is not yet measured; use `rwzfs_bench` to revisit it.
+- dwarfs read-ahead: 32 KiB (`inode_reader.readahead`), set in `src/archive/dwarfs_backend.cpp`. The block cache keeps dwarfs's default (512 MiB). The read-ahead value is not yet measured; use `rwzfs_bench` to revisit it.

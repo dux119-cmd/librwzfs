@@ -45,8 +45,7 @@ MountError mount_archive(const stdfs::path& archive, const stdfs::path& mountpoi
 		return MountError::WriteRootUnavailable;
 	}
 	try {
-		auto backend = std::make_shared<rwz::archive::dwarfs_backend>(
-		        archive, options.verify_integrity);
+		auto backend = std::make_shared<rwz::archive::dwarfs_backend>(archive);
 		if (!rwz::fs::mounts::add(mountpoint,
 		                          std::move(backend),
 		                          *overlay_dir,

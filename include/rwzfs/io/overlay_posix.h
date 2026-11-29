@@ -40,6 +40,15 @@ using route = rwz::fs::mounts::route;
 [[nodiscard]] off_t seek(int fd, off_t offset, int whence);
 [[nodiscard]] int close(int fd);
 [[nodiscard]] int fsync(int fd);
+// A real host descriptor for a deferred write descriptor. The file is copied up
+// on the first call that needs one.
+[[nodiscard]] int host_fd(int fd);
+// ftruncate on a deferred write descriptor: the file is copied up, then
+// truncated. EINVAL if not open for writing.
+[[nodiscard]] int ftruncate(int fd, off_t length);
+// fstat on a deferred write descriptor: reads the file's state without copying
+// it up. Read-only, so no copy is needed.
+[[nodiscard]] int fstat(int fd, struct stat* buf);
 
 } // namespace rwz::detail::overlay_posix
 

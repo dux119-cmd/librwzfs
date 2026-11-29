@@ -260,6 +260,60 @@ int fsync(int fd)
 	return it->second.host >= 0 ? ::fsync(it->second.host) : 0;
 }
 
+int host_fd(int fd)
+{
+	const std::scoped_lock lock(table_mutex());
+	auto it = table().find(fd);
+	if (it == table().end()) {
+		return fail(EBADF);
+	}
+	if (ensure_host(it->second) != 0) {
+		return -1;
+	}
+	return it->second.host;
+}
+
+int fstat(int fd, struct stat* buf)
+{
+	const std::scoped_lock lock(table_mutex());
+	auto it = table().find(fd);
+	if (it == table().end()) {
+		return fail(EBADF);
+	}
+	if (it->second.host >= 0) {
+		return ::fstat(it->second.host, buf); // already copied up: the
+		                                      // overlay file
+	}
+	const auto n = cow::lookup(it->second.l);
+	if (!n) {
+		return fail(ENOENT);
+	}
+	if (n->where == cow::origin::overlay) {
+		return ::stat(n->host.c_str(), buf);
+	}
+	rwz::detail::archive_io::fill_stat(n->info, buf); // still the archive's
+	                                                  // file: no copy
+	                                                  // needed to report it
+	return 0;
+}
+
+int ftruncate(int fd, off_t length)
+{
+	const std::scoped_lock lock(table_mutex());
+	auto it = table().find(fd);
+	if (it == table().end()) {
+		return fail(EBADF);
+	}
+	if (!writable(it->second.flags)) {
+		return fail(EINVAL); // ftruncate needs a descriptor open for
+		                     // writing
+	}
+	if (ensure_host(it->second) != 0) {
+		return -1; // copy up now: the truncation changes the overlay
+	}
+	return ::ftruncate(it->second.host, length);
+}
+
 int chmod(const route& r, mode_t mode)
 {
 	const auto err = cow::set_mode(cow::layer_of(r),

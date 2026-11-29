@@ -98,7 +98,6 @@ std::expected<session, MountError> session::open(const std::filesystem::path& ar
 	if (options.overlay_root) {
 		mount.write_root = *options.overlay_root;
 	}
-	mount.verify_integrity = options.verify_integrity;
 	// The archive mounts at its own path without the extension: c.dwarfs
 	// mounts at c (beside c.dwarfs). Host paths under that name are then
 	// the archive's, and the rest of the host is unchanged. An archive with
@@ -433,9 +432,7 @@ std::optional<check_error> read_view_tree(const std::filesystem::path& dir,
 std::expected<check_stats, check_error> check_archive(const std::filesystem::path& archive,
                                                       const session_options& options)
 {
-	session_options verify  = options;
-	verify.verify_integrity = true;
-	auto opened             = session::open(archive, verify);
+	auto opened = session::open(archive, options); // verification is always on
 	if (!opened) {
 		switch (opened.error()) {
 		case MountError::ArchiveNotFound:

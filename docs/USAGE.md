@@ -38,7 +38,7 @@ if (!ok) { /* create_error: source_missing, tool_not_found, tool_failed, io, ...
 
 - The archive is written to `project.dwarfs.tmp` and renamed on success. A failure leaves no
   partial archive.
-- The default is the dwarfs level-7 profile with a 256 KiB block size. Other compression settings are unverified with the writer. If a build rejects a setting,
+- The default is the dwarfs level-7 profile with a 512 KiB block size. Other compression settings are unverified with the writer. If a build rejects a setting,
   `tool_failed` is returned and the reason is on the diagnostic stream.
 
 ## 2. Mount with an overlay

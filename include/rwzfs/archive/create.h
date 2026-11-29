@@ -16,7 +16,7 @@ namespace rwz {
 // dwarfs level-7 profile (mkdwarfs -l 7): zstd:level=21 for data (the
 // per-category overrides below apply to pcmaudio and fits), zstd:level=16 for
 // the schema, zstd:level=22 for metadata, window size 12, window step 3, and
-// nilsimsa inode ordering. The overrides are the block size, 256 KiB (level 7
+// nilsimsa inode ordering. The overrides are the block size, 512 KiB (level 7
 // uses 16 MiB, 2^24), and the image level (zstd:level=21 for fits, where level
 // 7 uses level 16).
 inline constexpr const char* kDefaultCompression = "zstd:level=21";
@@ -36,7 +36,7 @@ struct create_progress {
 struct create_options {
 	std::string compression{kDefaultCompression};    // data blocks
 	unsigned block_size_bits{kDefaultBlockSizeBits}; // block size as a power
-	                                                 // of two (19 = 256 KiB)
+	                                                 // of two (19 = 512 KiB)
 	// Messages from the archive writer (dwarfs's own log), one per line.
 	// Null: silent.
 	std::ostream* log = nullptr;

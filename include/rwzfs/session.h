@@ -24,8 +24,6 @@ struct session_options {
 	// Where the overlay (the changes) is kept. Empty: the library's default
 	// location.
 	std::optional<std::filesystem::path> overlay_root = {};
-	// Verify every block as it is read (see check_archive). Off for mounting.
-	bool verify_integrity = false;
 };
 
 // What the overlay holds, as counted from its layout (data/, whiteouts/, opaque/).

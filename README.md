@@ -31,7 +31,7 @@ read any release without unpacking anything.
 ### Reads are fast, and the archive stays read-only
 
 - **Random access.** Reads fetch only the blocks they need, through DwarFS's block cache, with read-ahead
-  (64 KiB by default). A game does not have to be unpacked to be played.
+  (32 KiB by default). A game does not have to be unpacked to be played.
 - **Nothing in the archive changes.** Every write goes to the overlay. A bug in a save routine cannot
   corrupt a preserved image. The archive file's checksum stays the same until you deliberately revise it.
 - **One process at a time.** Nothing enforces it, so run one emulator instance per archive: two instances writing the same overlay corrupt it.

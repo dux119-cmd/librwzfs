@@ -22,5 +22,5 @@ TEST(CreateArchive, DefaultCompressionMatchesCliSpec)
 	EXPECT_STREQ(rwz::kDefaultCompression, "zstd:level=21"); // the dwarfs
 	                                                         // level-7 profile
 	EXPECT_EQ(rwz::kDefaultBlockSizeBits, 19u); // the block size override:
-	                                            // 256 KiB blocks
+	                                            // 512 KiB blocks
 }

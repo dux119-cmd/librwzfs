@@ -22,9 +22,6 @@ struct mount_options {
 	//   macOS:       $HOME/Library/Application Support/rwz
 	//   Windows:     %LOCALAPPDATA%\rwz
 	std::optional<std::filesystem::path> write_root;
-	// Check every block of the archive as it is read. Off for mounting
-	// (faster); on for an archive check.
-	bool verify_integrity = false;
 };
 
 namespace overlay {

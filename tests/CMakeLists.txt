@@ -18,6 +18,7 @@ endif()
 set(RWZFS_TEST_SOURCES
   io/posix_glob_test.cpp
   io/posix_descriptor_test.cpp
+  io/posix_deferred_test.cpp
   io/win32_metadata_test.cpp
   fs/path_test.cpp
   fs/archive_path_test.cpp

@@ -314,7 +314,11 @@ int fsync(int fd)
 // METADATA-2: see posix.h for the rules on archive descriptors.
 int fstat(int fd, struct stat* buf)
 {
-	if (!ov::owns(fd) && aio::is_fd(fd)) {
+	if (ov::owns(fd)) {
+		return ov::fstat(fd, buf); // reads the state; a deferred file
+		                           // is not copied up for it
+	}
+	if (aio::is_fd(fd)) {
 		return aio::fstat(fd, buf);
 	}
 	return ::fstat(fd, buf);
@@ -322,7 +326,11 @@ int fstat(int fd, struct stat* buf)
 
 int ftruncate(int fd, off_t length)
 {
-	if (!ov::owns(fd) && aio::is_fd(fd)) {
+	if (ov::owns(fd)) {
+		return ov::ftruncate(fd, length); // a deferred write descriptor:
+		                                  // copy up, then truncate
+	}
+	if (aio::is_fd(fd)) {
 		errno = EINVAL; // archive descriptors are not open for writing
 		return -1;
 	}
@@ -331,7 +339,11 @@ int ftruncate(int fd, off_t length)
 
 int futimens(int fd, const struct timespec times[2])
 {
-	if (!ov::owns(fd) && aio::is_fd(fd)) {
+	if (ov::owns(fd)) {
+		const int host = ov::host_fd(fd);
+		return host < 0 ? -1 : ::futimens(host, times);
+	}
+	if (aio::is_fd(fd)) {
 		errno = EPERM; // times are not changed through an archive
 		               // descriptor
 		return -1;
@@ -343,6 +355,13 @@ int futimens(int fd, const struct timespec times[2])
 int fsetxattr(int fd, const char* name, const void* value, size_t size,
               uint32_t position, int options)
 {
+	if (ov::owns(fd)) {
+		fd = ov::host_fd(fd); // a deferred write descriptor: copy up,
+		                      // then set on the overlay file
+		if (fd < 0) {
+			return -1;
+		}
+	}
 	if (!ov::owns(fd) && aio::is_fd(fd)) {
 		errno = ENOTSUP; // an archive has no extended attributes
 		return -1;
@@ -380,6 +399,13 @@ int setxattr(const char* path, const char* name, const void* value, size_t size,
 #elif defined(__linux__)
 int fsetxattr(int fd, const char* name, const void* value, size_t size, int flags)
 {
+	if (ov::owns(fd)) {
+		fd = ov::host_fd(fd); // a deferred write descriptor: copy up,
+		                      // then set on the overlay file
+		if (fd < 0) {
+			return -1;
+		}
+	}
 	if (!ov::owns(fd) && aio::is_fd(fd)) {
 		errno = ENOTSUP; // an archive has no extended attributes
 		return -1;

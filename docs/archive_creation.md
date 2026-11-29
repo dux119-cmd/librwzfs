@@ -15,7 +15,7 @@ writer's scanner over the tree, with the same settings as the `mkdwarfs` CLI fla
   `inodes_have_nlink`.
 - **Compression**: `options.compression`, default `zstd:level=21` (the dwarfs level-7 profile: schema zstd:level=16,
   metadata zstd:level=22, window size 12, window step 3, nilsimsa ordering, and per-category PCM audio FLAC level 8 and
-  image zstd level 21). The block size is `options.block_size_bits`, default 19 (256 KiB); level 7 uses 2^24. Metadata sections use
+  image zstd level 21). The block size is `options.block_size_bits`, default 19 (512 KiB); level 7 uses 2^24. Metadata sections use
   zstd.
 - **Segmenter defaults**: the per-category values `mkdwarfs` uses for its default level.
 

@@ -1,4 +1,5 @@
 #include "rwzfs/fs/directory.h"
+#include "rwzfs/fs/time.h"
 
 #include <cassert>
 #include <cstdint>
@@ -159,6 +160,15 @@ std::uintmax_t directory_entry::file_size(std::error_code& ec) const
 	}
 	ec.clear();
 	return info_.size;
+}
+
+std::filesystem::file_time_type directory_entry::last_write_time(std::error_code& ec) const
+{
+	if (host_) {
+		return stdfs::last_write_time(host_->path(), ec);
+	}
+	ec.clear();
+	return rwz::fs::from_unix_seconds(info_.mtime);
 }
 
 // directory_iterator

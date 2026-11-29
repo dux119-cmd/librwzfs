@@ -39,6 +39,8 @@ public:
 	[[nodiscard]] bool is_symlink(std::error_code& ec) const;
 	[[nodiscard]] bool is_other(std::error_code& ec) const;
 	[[nodiscard]] std::uintmax_t file_size(std::error_code& ec) const;
+	[[nodiscard]] std::filesystem::file_time_type last_write_time(
+	        std::error_code& ec) const;
 
 	[[nodiscard]] std::filesystem::file_status status() const
 	{
@@ -88,6 +90,13 @@ public:
 		return checked("directory_entry::file_size",
 		               [this](std::error_code& e) {
 			               return file_size(e);
+		               });
+	}
+	[[nodiscard]] std::filesystem::file_time_type last_write_time() const
+	{
+		return checked("directory_entry::last_write_time",
+		               [this](std::error_code& e) {
+			               return last_write_time(e);
 		               });
 	}
 

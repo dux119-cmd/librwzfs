@@ -107,6 +107,8 @@ void sync_with_overlay(write_fd& f)
 
 int open(const route& r, int flags, mode_t mode)
 {
+	assert(!r.overlay.empty()); // reached only through the overlay branch
+	                            // of the POSIX dispatch
 	const auto l = cow::layer_of(r);
 	constexpr int kWriteFlags = O_WRONLY | O_RDWR | O_CREAT | O_TRUNC | O_APPEND;
 	if ((flags & kWriteFlags) == 0) {
@@ -273,6 +275,8 @@ int set_mtime(const route& r, std::int64_t seconds)
 
 int stat(const route& r, struct stat* buf)
 {
+	assert(!r.overlay.empty()); // reached only through the overlay branch
+	                            // of the POSIX dispatch
 	const auto n = cow::lookup(cow::layer_of(r));
 	if (!n) {
 		return fail(ENOENT);
@@ -292,25 +296,33 @@ int access(const route& r, int mode)
 
 int unlink(const route& r)
 {
+	assert(!r.overlay.empty()); // reached only through the overlay branch
+	                            // of the POSIX dispatch
 	const auto err = cow::remove_file(cow::layer_of(r));
 	return err ? fail(err) : 0;
 }
 
 int mkdir(const route& r, mode_t mode)
 {
-	(void)mode; // directory permissions are not stored yet
+	assert(!r.overlay.empty()); // reached only through the overlay branch
+	                            // of the POSIX dispatch
+	(void)mode;                 // directory permissions are not stored yet
 	const auto err = cow::create_dir(cow::layer_of(r));
 	return err ? fail(err) : 0;
 }
 
 int rmdir(const route& r)
 {
+	assert(!r.overlay.empty()); // reached only through the overlay branch
+	                            // of the POSIX dispatch
 	const auto err = cow::remove_dir(cow::layer_of(r));
 	return err ? fail(err) : 0;
 }
 
 int truncate(const route& r, off_t length)
 {
+	assert(!r.overlay.empty()); // reached only through the overlay branch
+	                            // of the POSIX dispatch
 	if (length < 0) {
 		return fail(EINVAL);
 	}

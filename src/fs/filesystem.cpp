@@ -183,6 +183,8 @@ void copy(const path& from, const path& to, stdfs::copy_options options,
 		unsupported(ec);
 		return;
 	}
+	assert(!archive_route(dst)); // an archive destination was refused
+	                             // above: the copy writes to the host only
 	stdfs::copy(src, dst, options, ec);
 }
 
@@ -200,6 +202,7 @@ bool create_directories(const path& in, std::error_code& ec)
 		refuse_write(*r, ec);
 		return false;
 	}
+	assert(has_overlay(*r));
 
 	// Create each missing level of the merged view, outermost first.
 	bool created = false;
@@ -673,6 +676,12 @@ void rename(const path& from, const path& to, std::error_code& ec)
 			refuse_write(rs ? *rs : *rd, ec);
 			return;
 		}
+		assert(rs && rd && has_overlay(*rs) && has_overlay(*rd)); // the
+		                                                          // guard
+		                                                          // above
+		                                                          // refuses
+		                                                          // anything
+		                                                          // else
 		set_ec(ec, cow::rename_file(cow::layer_of(*rs), cow::layer_of(*rd)));
 		return;
 	}

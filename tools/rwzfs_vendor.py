@@ -349,8 +349,10 @@ def merge_vcpkg(root: Path, lib: Path) -> bool:
     wanted = json.loads((lib / "vcpkg.json").read_text(encoding="utf-8"))["dependencies"]
     data = json.loads(project.read_text(encoding="utf-8"))
     current = data.setdefault("dependencies", [])
-    names = {d if isinstance(d, str) else d["name"] for d in current}
-    added = [d for d in wanted if d not in names]
+    def key(dep):  # a dependency is a name, or an object with a name and a platform condition
+        return dep if isinstance(dep, str) else dep["name"]
+    names = {key(d) for d in current}
+    added = [d for d in wanted if key(d) not in names]
     if not added:
         return False
     current.extend(added)

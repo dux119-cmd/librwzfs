@@ -1,5 +1,6 @@
 #include "rwzfs/fs/filesystem.h"
 
+#include <cassert>
 #include <chrono>
 #include <cstdint>
 #include <expected>
@@ -507,6 +508,9 @@ bool create_directory(const path& in, std::error_code& ec)
 			refuse_write(*r, ec);
 			return false;
 		}
+		assert(has_overlay(*r)); // the guard above refuses without an
+		                         // overlay: writes reach the layer only
+		                         // with one
 		set_ec(ec, cow::create_dir(cow::layer_of(*r)));
 		return !ec;
 	}
@@ -593,6 +597,9 @@ std::uintmax_t remove_all(const path& in, std::error_code& ec)
 			refuse_write(*r, ec);
 			return 0;
 		}
+		assert(has_overlay(*r)); // the guard above refuses without an
+		                         // overlay: writes reach the layer only
+		                         // with one
 		const auto removed = remove_tree(cow::layer_of(*r));
 		if (!removed) {
 			ec = removed.error();
@@ -632,6 +639,9 @@ bool remove(const path& in, std::error_code& ec)
 			refuse_write(*r, ec);
 			return false;
 		}
+		assert(has_overlay(*r)); // the guard above refuses without an
+		                         // overlay: writes reach the layer only
+		                         // with one
 		const auto n = cow::lookup(cow::layer_of(*r));
 		if (!n) {
 			ec.clear();

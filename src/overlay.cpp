@@ -12,6 +12,8 @@ namespace {
 constexpr const char* kAppDir       = "rwz";
 constexpr const char* kWritesSuffix = "-writes";
 
+#if !defined(_WIN32) // the home-relative state path: used on macOS and Unix,
+                     // not on Windows
 stdfs::path state_relative_to_home()
 {
 #if defined(__APPLE__)
@@ -20,6 +22,7 @@ stdfs::path state_relative_to_home()
 	return stdfs::path(".local") / "state" / kAppDir;
 #endif
 }
+#endif // !defined(_WIN32)
 
 } // namespace
 

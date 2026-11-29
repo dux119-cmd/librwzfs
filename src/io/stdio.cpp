@@ -291,6 +291,7 @@ std::optional<std::uint64_t> seek_lazy(lazy_state& st, long long offset, int whe
 }
 #endif // !defined(_WIN32)
 
+#if !defined(_WIN32) // the POSIX cookie callbacks are the only users
 // Reads come from the archive until the file is copied up; then from the
 // overlay copy.
 long lazy_read_impl(lazy_state& st, char* buf, std::size_t n)
@@ -353,6 +354,8 @@ void lazy_close_impl(lazy_state* st)
 	}
 	delete st;
 }
+
+#endif // !defined(_WIN32)
 
 #if defined(__GLIBC__)
 ssize_t cookie_read(void* c, char* buf, size_t n)

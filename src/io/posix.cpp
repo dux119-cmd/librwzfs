@@ -337,25 +337,52 @@ int futimens(int fd, const struct timespec times[2])
 	return ::futimens(fd, times);
 }
 
+#if defined(__APPLE__)
+int fsetxattr(int fd, const char* name, const void* value, size_t size,
+              uint32_t position, int options)
+{
+	if (!ov::owns(fd) && aio::is_fd(fd)) {
+		errno = ENOTSUP; // an archive has no extended attributes
+		return -1;
+	}
+	return ::fsetxattr(fd, name, value, size, position, options);
+}
+
+ssize_t getxattr(const char* path, const char* name, void* value, size_t size,
+                 uint32_t position, int options)
+{
+	const auto p = resolved(path);
+	if (!p) {
+		return -1;
+	}
+	if (rwz::fs::mounts::find(*p)) {
+		errno = ENOTSUP; // an archive path has no extended attributes
+		return -1;
+	}
+	return ::getxattr(p->c_str(), name, value, size, position, options);
+}
+
+int setxattr(const char* path, const char* name, const void* value, size_t size,
+             uint32_t position, int options)
+{
+	const auto p = resolved(path);
+	if (!p) {
+		return -1;
+	}
+	if (rwz::fs::mounts::find(*p)) {
+		errno = ENOTSUP;
+		return -1;
+	}
+	return ::setxattr(p->c_str(), name, value, size, position, options);
+}
+#elif defined(__linux__)
 int fsetxattr(int fd, const char* name, const void* value, size_t size, int flags)
 {
 	if (!ov::owns(fd) && aio::is_fd(fd)) {
 		errno = ENOTSUP; // an archive has no extended attributes
 		return -1;
 	}
-#if defined(__APPLE__)
-	return ::fsetxattr(fd, name, value, size, 0, flags);
-#elif defined(__linux__)
 	return ::fsetxattr(fd, name, value, size, flags);
-#else
-	(void)fd;
-	(void)name;
-	(void)value;
-	(void)size;
-	(void)flags;
-	errno = ENOTSUP;
-	return -1;
-#endif
 }
 
 ssize_t getxattr(const char* path, const char* name, void* value, size_t size)
@@ -368,18 +395,23 @@ ssize_t getxattr(const char* path, const char* name, void* value, size_t size)
 		errno = ENOTSUP; // an archive path has no extended attributes
 		return -1;
 	}
-#if defined(__APPLE__)
-	return ::getxattr(p->c_str(), name, value, size, 0, 0);
-#elif defined(__linux__)
 	return ::getxattr(p->c_str(), name, value, size);
-#else
-	(void)name;
-	(void)value;
-	(void)size;
-	errno = ENOTSUP;
-	return -1;
-#endif
 }
+
+int setxattr(const char* path, const char* name, const void* value, size_t size,
+             int flags)
+{
+	const auto p = resolved(path);
+	if (!p) {
+		return -1;
+	}
+	if (rwz::fs::mounts::find(*p)) {
+		errno = ENOTSUP;
+		return -1;
+	}
+	return ::setxattr(p->c_str(), name, value, size, flags);
+}
+#endif
 
 // POSIX-19 / CWD-04
 char* getcwd(char* buf, std::size_t size)

@@ -84,13 +84,28 @@ TEST_F(PosixDescriptors, ExtendedAttributesOnAnArchiveAreEnotsup)
 	ASSERT_GE(fd, 0);
 	const char value[] = "v";
 	errno              = 0;
+#if defined(__APPLE__)
+	EXPECT_EQ(rwz::posix::fsetxattr(fd, "user.test", value, sizeof(value), 0, 0),
+	          -1);
+#else
 	EXPECT_EQ(rwz::posix::fsetxattr(fd, "user.test", value, sizeof(value), 0),
 	          -1);
+#endif
 	EXPECT_EQ(errno, ENOTSUP);
 	char out[8];
 	errno = 0;
+#if defined(__APPLE__)
+	EXPECT_EQ(rwz::posix::getxattr(path.c_str(), "user.test", out, sizeof(out), 0, 0),
+	          -1);
+	EXPECT_EQ(rwz::posix::setxattr(
+	                  path.c_str(), "user.test", value, sizeof(value), 0, 0),
+	          -1);
+#else
 	EXPECT_EQ(rwz::posix::getxattr(path.c_str(), "user.test", out, sizeof(out)),
 	          -1);
+	EXPECT_EQ(rwz::posix::setxattr(path.c_str(), "user.test", value, sizeof(value), 0),
+	          -1);
+#endif
 	EXPECT_EQ(errno, ENOTSUP);
 	rwz::posix::close(fd);
 }

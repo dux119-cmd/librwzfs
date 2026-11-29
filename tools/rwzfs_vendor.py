@@ -45,7 +45,7 @@ POSIX_FUNCS = {
     "realpath", "opendir", "readdir", "closedir", "mkdir", "rmdir", "truncate", "access",
     "getcwd", "glob", "chdir", "chmod", "utimensat",
     # METADATA-2: descriptor calls and extended attributes (see include/rwzfs/io/posix.h)
-    "fstat", "ftruncate", "futimens", "fsetxattr", "getxattr",
+    "fstat", "ftruncate", "futimens", "fsetxattr", "getxattr", "setxattr",
 }
 STDIO_FUNCS = {"fopen", "fread", "fwrite", "fseek", "fseeko", "ftello", "ftell", "fflush", "fclose", "remove", "rename",
                # MSVC and 64-bit spellings: rewritten to the library's wrappers (see STDIO_SYNONYMS)

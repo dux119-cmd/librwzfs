@@ -85,8 +85,22 @@ int chmod(const char* path, mode_t mode);
 int fstat(int fd, struct stat* buf);
 int ftruncate(int fd, off_t length);
 int futimens(int fd, const struct timespec times[2]);
+// Extended attributes take each platform's own signature (macOS: position and
+// options; Linux: flags), so the call sites keep their #ifdef blocks and only
+// the name changes. Archives have none: these fail with ENOTSUP on them.
+#if defined(__APPLE__)
+int fsetxattr(int fd, const char* name, const void* value, size_t size,
+              uint32_t position, int options);
+ssize_t getxattr(const char* path, const char* name, void* value, size_t size,
+                 uint32_t position, int options);
+int setxattr(const char* path, const char* name, const void* value, size_t size,
+             uint32_t position, int options);
+#elif defined(__linux__)
 int fsetxattr(int fd, const char* name, const void* value, size_t size, int flags);
 ssize_t getxattr(const char* path, const char* name, void* value, size_t size);
+int setxattr(const char* path, const char* name, const void* value, size_t size,
+             int flags);
+#endif
 int utimensat(int dirfd, const char* path, const struct timespec times[2], int flags);
 // POSIX-20 (1x)
 int glob(const char* pattern, int flags, int (*errfunc)(const char*, int),

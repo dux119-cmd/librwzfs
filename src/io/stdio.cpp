@@ -234,6 +234,7 @@ std::error_code errc_of(int e)
 
 // Copies the file up (once) and opens the overlay copy, positioned at the
 // stream's offset.
+#if !defined(_WIN32) // used by the POSIX cookie callbacks only
 std::error_code materialize_lazy(lazy_state& st)
 {
 	if (st.host != nullptr) {
@@ -253,6 +254,7 @@ std::error_code materialize_lazy(lazy_state& st)
 	}
 	return {};
 }
+#endif // !defined(_WIN32)
 
 // Repositions the stream. Returns the new offset, or nullopt with errno set.
 #if !defined(_WIN32) // used by the POSIX cookie callbacks only

@@ -1,12 +1,13 @@
 #include "rwzfs/overlay/host_meta.h"
 
+#include <cassert> // used by both branches below
+
 #if !defined(_WIN32)
 
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <time.h>
 
-#include <cassert>
 #include <cerrno>
 #include <cstring>
 

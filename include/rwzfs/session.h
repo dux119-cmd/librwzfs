@@ -24,6 +24,8 @@ struct session_options {
 	// Where the overlay (the changes) is kept. Empty: the library's default
 	// location.
 	std::optional<std::filesystem::path> overlay_root = {};
+	// Verify every block as it is read (see check_archive). Off for mounting.
+	bool verify_integrity = false;
 };
 
 // What the overlay holds, as counted from its layout (data/, whiteouts/, opaque/).
@@ -135,6 +137,28 @@ enum class extract_error {
         const std::filesystem::path& archive, const std::filesystem::path& dest,
         const session_options& options                               = {},
         const std::function<void(const extract_stats&)>& on_progress = {});
+
+struct check_stats {
+	std::size_t files    = 0; // regular files read in full
+	std::uintmax_t bytes = 0;
+};
+
+enum class check_error {
+	source_missing, // the archive does not exist
+	damaged, // the archive could not be read in full, or a file's contents
+	         // do not match its size
+	io, // the check could not run (for example, the mounted tree could not
+	    // be walked)
+};
+
+// Human-readable text for a check_error.
+[[nodiscard]] std::string to_string(check_error e);
+
+// Checks an archive's integrity: mounts it with every block verified as it is
+// read, reads every file in full, and checks each file's size against its
+// entry. Nothing is written; the overlay is removed when the check ends.
+[[nodiscard]] std::expected<check_stats, check_error> check_archive(
+        const std::filesystem::path& archive, const session_options& options = {});
 
 // Creates <name>.dwarfs from a game directory. `name` may be a bare name ("Game
 // (USA)"), a file name with the extension, or a path. A bare name is written to

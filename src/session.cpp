@@ -98,6 +98,7 @@ std::expected<session, MountError> session::open(const std::filesystem::path& ar
 	if (options.overlay_root) {
 		mount.write_root = *options.overlay_root;
 	}
+	mount.verify_integrity = options.verify_integrity;
 	// The archive mounts at its own path without the extension: c.dwarfs
 	// mounts at c (beside c.dwarfs). Host paths under that name are then
 	// the archive's, and the rest of the host is unchanged. An archive with
@@ -371,6 +372,93 @@ std::expected<extract_stats, extract_error> extract_archive(
 		on_progress(state.stats);
 	}
 	return state.stats;
+}
+
+std::string to_string(check_error e)
+{
+	switch (e) {
+	case check_error::source_missing: return "the archive does not exist";
+	case check_error::damaged:
+		return "the archive is damaged: a file could not be read in full, or its size does not match";
+	case check_error::io:
+		return "the archive could not be checked (a folder could not be read)";
+	}
+	return "unknown error";
+}
+
+namespace {
+
+// Reads every file under a mounted directory in full, counting it. A file that
+// cannot be opened, or whose contents are not the size its entry records, means
+// a block failed to read or verify: the archive is damaged.
+std::optional<check_error> read_view_tree(const std::filesystem::path& dir,
+                                          check_stats& stats)
+{
+	for (const auto& entry : rwz::fs::directory_iterator(dir)) {
+		std::error_code ec = {};
+		if (entry.is_directory(ec)) {
+			if (const auto err = read_view_tree(entry.path(), stats)) {
+				return err;
+			}
+		} else if (entry.is_regular_file(ec)) {
+			const auto recorded = entry.file_size();
+			std::FILE* in = rwz::stdio::fopen(entry.path().string().c_str(),
+			                                  "rb");
+			if (in == nullptr) {
+				return check_error::damaged;
+			}
+			std::vector<char> buffer(64 * 1024);
+			std::uintmax_t total = 0;
+			for (;;) {
+				const std::size_t got = rwz::stdio::fread(
+				        buffer.data(), 1, buffer.size(), in);
+				if (got == 0) {
+					break;
+				}
+				total += got;
+			}
+			rwz::stdio::fclose(in);
+			if (total != recorded) {
+				return check_error::damaged;
+			}
+			++stats.files;
+			stats.bytes += total;
+		}
+	}
+	return std::nullopt;
+}
+
+} // namespace
+
+std::expected<check_stats, check_error> check_archive(const std::filesystem::path& archive,
+                                                      const session_options& options)
+{
+	session_options verify  = options;
+	verify.verify_integrity = true;
+	auto opened             = session::open(archive, verify);
+	if (!opened) {
+		switch (opened.error()) {
+		case MountError::ArchiveNotFound:
+			return std::unexpected(check_error::source_missing);
+		case MountError::OpenFailed:
+			return std::unexpected(check_error::damaged);
+		case MountError::None:
+		case MountError::MountPointInvalid:
+		case MountError::WriteRootInvalid:
+		case MountError::WriteRootUnavailable:
+			return std::unexpected(check_error::io);
+		}
+		return std::unexpected(check_error::io);
+	}
+	check_stats stats = {};
+	try {
+		if (const auto err = read_view_tree(opened->root(), stats)) {
+			return std::unexpected(*err);
+		}
+	} catch (const std::exception&) {
+		return std::unexpected(check_error::io);
+	}
+	return stats;
 }
 
 std::expected<std::filesystem::path, create_error> archive_directory(

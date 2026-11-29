@@ -3,6 +3,7 @@
 #include <dwarfs/reader/filesystem_options.h>
 
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 
@@ -30,19 +31,27 @@ namespace {
 
 // Read-ahead for sequential reads. Helps `fread` loops; costs one 64 KiB buffer
 // per open reader.
-constexpr std::size_t kReadAheadBytes = 64 * 1024;
+constexpr std::size_t kReadAheadBytes    = 256 * 1024;           // 256 KiB
+constexpr std::size_t kBlockCacheBytes   = std::size_t{1} << 30; // 1 GiB
+constexpr std::size_t kBlockCacheWorkers = 1;
 
-dwarfs::reader::filesystem_options reader_options()
+// The reader settings. The block integrity check is verify_integrity: off when
+// mounting (faster), on for an archive check. The cache and worker settings are
+// explicit, so they do not depend on dwarfs's own defaults.
+dwarfs::reader::filesystem_options reader_options(bool verify_integrity)
 {
 	dwarfs::reader::filesystem_options options{};
-	options.inode_reader.readahead = kReadAheadBytes;
+	options.inode_reader.readahead                    = kReadAheadBytes;
+	options.block_cache.max_bytes                     = kBlockCacheBytes;
+	options.block_cache.num_workers                   = kBlockCacheWorkers;
+	options.block_cache.disable_block_integrity_check = !verify_integrity;
 	return options;
 }
 
 } // namespace
 
-dwarfs_backend::dwarfs_backend(const std::filesystem::path& image)
-        : fs_(lgr_, os_, image, reader_options())
+dwarfs_backend::dwarfs_backend(const std::filesystem::path& image, bool verify_integrity)
+        : fs_(lgr_, os_, image, reader_options(verify_integrity))
 {}
 
 std::optional<entry> dwarfs_backend::entry_of(const dwarfs::reader::inode_view& iv) const

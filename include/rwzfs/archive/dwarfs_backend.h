@@ -14,7 +14,10 @@ namespace rwz::archive {
 // dwarfs-backed archive. Throws if the image cannot be opened.
 class dwarfs_backend final : public backend {
 public:
-	explicit dwarfs_backend(const std::filesystem::path& image);
+	// verify_integrity: check every block as it is read. Off by default, as
+	// mounting wants speed.
+	explicit dwarfs_backend(const std::filesystem::path& image,
+	                        bool verify_integrity = false);
 
 	dwarfs_backend(const dwarfs_backend&)            = delete;
 	dwarfs_backend& operator=(const dwarfs_backend&) = delete;

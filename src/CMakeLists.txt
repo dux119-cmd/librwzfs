@@ -52,9 +52,11 @@ endif()
 # jemalloc (static, built by scripts/deps/jemalloc.sh) replaces malloc in the final executable, for faster, leaner
 # allocation. Set RWZFS_USE_JEMALLOC=OFF to keep the platform allocator.
 if(RWZFS_USE_JEMALLOC)
+  # Static first (scripts/deps builds it into RWZFS_DEPS_DIR; vcpkg installs it on the search path). A shared
+  # jemalloc from the system is accepted too: it also replaces malloc.
   find_library(RWZFS_JEMALLOC_LIB NAMES libjemalloc.a HINTS "${RWZFS_DEPS_DIR}/lib" NO_DEFAULT_PATH)
   if(NOT RWZFS_JEMALLOC_LIB)
-    find_library(RWZFS_JEMALLOC_LIB NAMES libjemalloc.a)
+    find_library(RWZFS_JEMALLOC_LIB NAMES libjemalloc.a jemalloc)
   endif()
   if(RWZFS_JEMALLOC_LIB)
     find_package(Threads REQUIRED)

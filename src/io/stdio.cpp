@@ -1,4 +1,5 @@
 #include "rwzfs/io/stdio.h"
+#include "rwzfs/trace.h"
 
 #include <sys/types.h>
 
@@ -542,7 +543,7 @@ int wfopen_s(std::FILE** file, const wchar_t* path, const wchar_t* mode)
 }
 #endif
 
-std::FILE* fopen(const char* path, const char* mode)
+static std::FILE* fopen_untraced(const char* path, const char* mode)
 {
 	assert(path != nullptr && mode != nullptr);
 	const auto p = resolved(path);
@@ -560,6 +561,16 @@ std::FILE* fopen(const char* path, const char* mode)
 		return open_archive_stream(*r, mode);
 	}
 	return std::fopen(p->string().c_str(), mode);
+}
+
+std::FILE* fopen(const char* path, const char* mode)
+{
+	std::FILE* file = nullptr;
+	(void)RWZ_TRACE_CALL((file = fopen_untraced(path, mode)) ? 0 : -1,
+	                     "%s mode=%s",
+	                     path ? path : "(null)",
+	                     mode ? mode : "(null)");
+	return file;
 }
 
 // STDIO-10
@@ -602,7 +613,7 @@ off_t ftello(std::FILE* stream)
 #endif
 
 // STDIO-09
-int fclose(std::FILE* stream)
+static int fclose_untraced(std::FILE* stream)
 {
 	assert(stream != nullptr); // fclose(NULL) is undefined behaviour in C
 #if defined(_WIN32)
@@ -626,8 +637,15 @@ int fclose(std::FILE* stream)
 #endif
 }
 
+int fclose(std::FILE* stream)
+{
+	return RWZ_TRACE_CALL(fclose_untraced(stream),
+	                      "stream=%p",
+	                      static_cast<void*>(stream));
+}
+
 // STDIO-05
-int remove(const char* path)
+static int remove_untraced(const char* path)
 {
 	const auto p = resolved(path, false);
 	if (!p) {
@@ -653,8 +671,13 @@ int remove(const char* path)
 	return std::remove(p->string().c_str());
 }
 
+int remove(const char* path)
+{
+	return RWZ_TRACE_CALL(remove_untraced(path), "%s", path ? path : "(null)");
+}
+
 // STDIO-06
-int rename(const char* from, const char* to)
+static int rename_untraced(const char* from, const char* to)
 {
 	const auto src = resolved(from, false);
 	if (!src) {
@@ -681,6 +704,14 @@ int rename(const char* from, const char* to)
 		return 0;
 	}
 	return std::rename(src->string().c_str(), dst->string().c_str());
+}
+
+int rename(const char* from, const char* to)
+{
+	return RWZ_TRACE_CALL(rename_untraced(from, to),
+	                      "%s -> %s",
+	                      from ? from : "(null)",
+	                      to ? to : "(null)");
 }
 
 // STDIO-07. A stream for an archive path is returned in the failed state.

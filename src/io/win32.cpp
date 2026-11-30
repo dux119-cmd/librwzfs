@@ -39,6 +39,51 @@
 // Mirrors the POSIX behaviour in src/io/overlay_posix.cpp and
 // src/io/archive_io.cpp.
 
+#include "rwzfs/trace.h"
+
+#include <cstdio>
+#include <type_traits>
+
+#if defined(RWZFS_TRACE)
+namespace rwz::win32::detail {
+
+// Runs a wrapper and records it: success or failure by the API's convention (a
+// BOOL is its value; a handle fails when it is INVALID_HANDLE_VALUE; a count or
+// attribute fails on 0 or 0xFFFFFFFF), and GetLastError() on failure.
+template <class Call, class... Args>
+auto traced(const char* name, Call&& f, const char* fmt, Args... args)
+{
+	const auto result = f();
+	using result_type = std::remove_cv_t<decltype(result)>; // const auto is
+	                                                        // const bool:
+	                                                        // compare
+	                                                        // without it
+	bool ok = false;
+	if constexpr (std::is_same_v<result_type, bool>) {
+		ok = result;
+	} else if constexpr (std::is_pointer_v<result_type>) {
+		ok = result != INVALID_HANDLE_VALUE;
+	} else {
+		ok = result != 0 && result != static_cast<result_type>(-1);
+	}
+	const int error = ok ? 0 : static_cast<int>(GetLastError()); // read before
+	                                                             // anything
+	                                                             // else can
+	                                                             // change it
+	char text[256];
+	std::snprintf(text, sizeof(text), fmt, args...);
+	::rwz::trace::emit(name, text, ok ? 1 : 0, error);
+	return result;
+}
+
+} // namespace rwz::win32::detail
+
+#define RWZ_TRACE_WIN(expr, ...) \
+	::rwz::win32::detail::traced(__func__, [&] { return (expr); }, __VA_ARGS__)
+#else
+#define RWZ_TRACE_WIN(expr, ...) (expr)
+#endif
+
 namespace rwz::win32 {
 
 namespace fs  = rwz::fs;
@@ -125,9 +170,10 @@ bool wants_write(std::uint32_t access)
 
 } // namespace
 
-void* create_file(const wchar_t* name, std::uint32_t access,
-                  std::uint32_t share, void* security, std::uint32_t disposition,
-                  std::uint32_t flags, void* template_file)
+static void* create_file_untraced(const wchar_t* name, std::uint32_t access,
+                                  std::uint32_t share, void* security,
+                                  std::uint32_t disposition,
+                                  std::uint32_t flags, void* template_file)
 {
 	std::optional<rwz::fs::mounts::route> r;
 	switch (classify(name, r)) {
@@ -227,8 +273,25 @@ void* create_file(const wchar_t* name, std::uint32_t access,
 	return to_handle(id);
 }
 
-bool read_file(void* handle, void* buf, std::uint32_t count,
-               std::uint32_t* bytes_read, void* overlapped)
+void* create_file(const wchar_t* name, std::uint32_t access,
+                  std::uint32_t share, void* security, std::uint32_t disposition,
+                  std::uint32_t flags, void* template_file)
+{
+	return RWZ_TRACE_WIN(create_file_untraced(name,
+	                                          access,
+	                                          share,
+	                                          security,
+	                                          disposition,
+	                                          flags,
+	                                          template_file),
+	                     "%ls access=0x%x disposition=%u",
+	                     name ? name : L"(null)",
+	                     access,
+	                     disposition);
+}
+
+static bool read_file_untraced(void* handle, void* buf, std::uint32_t count,
+                               std::uint32_t* bytes_read, void* overlapped)
 {
 	const auto id = from_handle(handle);
 	std::unique_lock<std::mutex> lock(table_mutex());
@@ -272,8 +335,18 @@ bool read_file(void* handle, void* buf, std::uint32_t count,
 	return true;
 }
 
-std::uint32_t set_file_pointer(void* handle, std::int32_t distance,
-                               std::int32_t* distance_high, std::uint32_t method)
+bool read_file(void* handle, void* buf, std::uint32_t count,
+               std::uint32_t* bytes_read, void* overlapped)
+{
+	return RWZ_TRACE_WIN(read_file_untraced(handle, buf, count, bytes_read, overlapped),
+	                     "handle=%p count=%u",
+	                     static_cast<void*>(handle),
+	                     count);
+}
+
+static std::uint32_t set_file_pointer_untraced(void* handle, std::int32_t distance,
+                                               std::int32_t* distance_high,
+                                               std::uint32_t method)
 {
 	const auto id = from_handle(handle);
 	std::lock_guard<std::mutex> lock(table_mutex());
@@ -313,6 +386,17 @@ std::uint32_t set_file_pointer(void* handle, std::int32_t distance,
 		*distance_high = static_cast<std::int32_t>(target >> 32);
 	}
 	return static_cast<std::uint32_t>(target & 0xffffffffu);
+}
+
+std::uint32_t set_file_pointer(void* handle, std::int32_t distance,
+                               std::int32_t* distance_high, std::uint32_t method)
+{
+	return RWZ_TRACE_WIN(
+	        set_file_pointer_untraced(handle, distance, distance_high, method),
+	        "handle=%p distance=%d method=%u",
+	        static_cast<void*>(handle),
+	        distance,
+	        method);
 }
 
 // ---- directory enumeration on archive paths -------------------------------
@@ -425,7 +509,7 @@ WIN32_FIND_DATAW dot_item(const wchar_t* name)
 
 } // namespace
 
-void* find_first_file(const wchar_t* pattern, void* find_data)
+static void* find_first_file_untraced(const wchar_t* pattern, void* find_data)
 {
 	std::optional<rwz::fs::mounts::route> r;
 	switch (classify(pattern, r)) {
@@ -487,7 +571,14 @@ void* find_first_file(const wchar_t* pattern, void* find_data)
 	return to_handle(id);
 }
 
-bool find_next_file(void* find, void* find_data)
+void* find_first_file(const wchar_t* pattern, void* find_data)
+{
+	return RWZ_TRACE_WIN(find_first_file_untraced(pattern, find_data),
+	                     "%ls",
+	                     pattern ? pattern : L"(null)");
+}
+
+static bool find_next_file_untraced(void* find, void* find_data)
 {
 	const auto id = from_handle(find);
 	std::lock_guard<std::mutex> lock(find_mutex());
@@ -505,7 +596,14 @@ bool find_next_file(void* find, void* find_data)
 	return true;
 }
 
-bool find_close(void* find)
+bool find_next_file(void* find, void* find_data)
+{
+	return RWZ_TRACE_WIN(find_next_file_untraced(find, find_data),
+	                     "find=%p",
+	                     static_cast<void*>(find));
+}
+
+static bool find_close_untraced(void* find)
 {
 	const auto id = from_handle(find);
 	{
@@ -517,7 +615,14 @@ bool find_close(void* find)
 	return FindClose(static_cast<HANDLE>(find)) != 0;
 }
 
-bool create_directory(const wchar_t* path, void* security)
+bool find_close(void* find)
+{
+	return RWZ_TRACE_WIN(find_close_untraced(find),
+	                     "find=%p",
+	                     static_cast<void*>(find));
+}
+
+static bool create_directory_untraced(const wchar_t* path, void* security)
 {
 	std::optional<rwz::fs::mounts::route> r;
 	switch (classify(path, r)) {
@@ -546,7 +651,14 @@ bool create_directory(const wchar_t* path, void* security)
 	return true;
 }
 
-bool delete_file(const wchar_t* path)
+bool create_directory(const wchar_t* path, void* security)
+{
+	return RWZ_TRACE_WIN(create_directory_untraced(path, security),
+	                     "%ls",
+	                     path ? path : L"(null)");
+}
+
+static bool delete_file_untraced(const wchar_t* path)
 {
 	std::optional<rwz::fs::mounts::route> r;
 	switch (classify(path, r)) {
@@ -571,7 +683,12 @@ bool delete_file(const wchar_t* path)
 	return true;
 }
 
-bool remove_directory(const wchar_t* path)
+bool delete_file(const wchar_t* path)
+{
+	return RWZ_TRACE_WIN(delete_file_untraced(path), "%ls", path ? path : L"(null)");
+}
+
+static bool remove_directory_untraced(const wchar_t* path)
 {
 	std::optional<rwz::fs::mounts::route> r;
 	switch (classify(path, r)) {
@@ -596,7 +713,14 @@ bool remove_directory(const wchar_t* path)
 	return true;
 }
 
-bool close_handle(void* handle)
+bool remove_directory(const wchar_t* path)
+{
+	return RWZ_TRACE_WIN(remove_directory_untraced(path),
+	                     "%ls",
+	                     path ? path : L"(null)");
+}
+
+static bool close_handle_untraced(void* handle)
 {
 	const auto id = from_handle(handle);
 	{
@@ -606,6 +730,13 @@ bool close_handle(void* handle)
 		}
 	}
 	return CloseHandle(static_cast<HANDLE>(handle)) != 0;
+}
+
+bool close_handle(void* handle)
+{
+	return RWZ_TRACE_WIN(close_handle_untraced(handle),
+	                     "handle=%p",
+	                     static_cast<void*>(handle));
 }
 
 // ---- METADATA-3
@@ -623,8 +754,8 @@ bool is_archive_handle(void* handle)
 
 } // namespace
 
-bool write_file(void* handle, const void* buf, std::uint32_t count,
-                std::uint32_t* written, void* overlapped)
+static bool write_file_untraced(void* handle, const void* buf, std::uint32_t count,
+                                std::uint32_t* written, void* overlapped)
 {
 	assert(buf != nullptr || count == 0); // WriteFile with no buffer is
 	                                      // only valid for an empty write
@@ -644,7 +775,16 @@ bool write_file(void* handle, const void* buf, std::uint32_t count,
 	return ok != FALSE;
 }
 
-std::uint32_t get_file_size(void* handle, std::uint32_t* high)
+bool write_file(void* handle, const void* buf, std::uint32_t count,
+                std::uint32_t* written, void* overlapped)
+{
+	return RWZ_TRACE_WIN(write_file_untraced(handle, buf, count, written, overlapped),
+	                     "handle=%p count=%u",
+	                     static_cast<void*>(handle),
+	                     count);
+}
+
+static std::uint32_t get_file_size_untraced(void* handle, std::uint32_t* high)
 {
 	{
 		std::lock_guard<std::mutex> lock(table_mutex());
@@ -663,7 +803,14 @@ std::uint32_t get_file_size(void* handle, std::uint32_t* high)
 	                     reinterpret_cast<DWORD*>(high));
 }
 
-bool set_end_of_file(void* handle)
+std::uint32_t get_file_size(void* handle, std::uint32_t* high)
+{
+	return RWZ_TRACE_WIN(get_file_size_untraced(handle, high),
+	                     "handle=%p",
+	                     static_cast<void*>(handle));
+}
+
+static bool set_end_of_file_untraced(void* handle)
 {
 	if (is_archive_handle(handle)) {
 		SetLastError(ERROR_ACCESS_DENIED);
@@ -672,7 +819,15 @@ bool set_end_of_file(void* handle)
 	return ::SetEndOfFile(static_cast<HANDLE>(handle)) != FALSE;
 }
 
-bool get_file_time(void* handle, void* creation, void* access, void* write)
+bool set_end_of_file(void* handle)
+{
+	return RWZ_TRACE_WIN(set_end_of_file_untraced(handle),
+	                     "handle=%p",
+	                     static_cast<void*>(handle));
+}
+
+static bool get_file_time_untraced(void* handle, void* creation, void* access,
+                                   void* write)
 {
 	{
 		std::lock_guard<std::mutex> lock(table_mutex());
@@ -699,8 +854,15 @@ bool get_file_time(void* handle, void* creation, void* access, void* write)
 	                     static_cast<FILETIME*>(write)) != FALSE;
 }
 
-bool set_file_time(void* handle, const void* creation, const void* access,
-                   const void* write)
+bool get_file_time(void* handle, void* creation, void* access, void* write)
+{
+	return RWZ_TRACE_WIN(get_file_time_untraced(handle, creation, access, write),
+	                     "handle=%p",
+	                     static_cast<void*>(handle));
+}
+
+static bool set_file_time_untraced(void* handle, const void* creation,
+                                   const void* access, const void* write)
 {
 	if (is_archive_handle(handle)) {
 		SetLastError(ERROR_ACCESS_DENIED); // times are not changed
@@ -713,7 +875,15 @@ bool set_file_time(void* handle, const void* creation, const void* access,
 	                     static_cast<const FILETIME*>(write)) != FALSE;
 }
 
-std::uint32_t get_file_attributes(const wchar_t* path)
+bool set_file_time(void* handle, const void* creation, const void* access,
+                   const void* write)
+{
+	return RWZ_TRACE_WIN(set_file_time_untraced(handle, creation, access, write),
+	                     "handle=%p",
+	                     static_cast<void*>(handle));
+}
+
+static std::uint32_t get_file_attributes_untraced(const wchar_t* path)
 {
 	assert(path != nullptr);
 	std::optional<rwz::fs::mounts::route> r;
@@ -745,7 +915,14 @@ std::uint32_t get_file_attributes(const wchar_t* path)
 	return attributes;
 }
 
-bool set_file_attributes(const wchar_t* path, std::uint32_t attributes)
+std::uint32_t get_file_attributes(const wchar_t* path)
+{
+	return RWZ_TRACE_WIN(get_file_attributes_untraced(path),
+	                     "%ls",
+	                     path ? path : L"(null)");
+}
+
+static bool set_file_attributes_untraced(const wchar_t* path, std::uint32_t attributes)
 {
 	assert(path != nullptr);
 	std::optional<rwz::fs::mounts::route> r;
@@ -793,13 +970,29 @@ bool set_file_attributes(const wchar_t* path, std::uint32_t attributes)
 	return true;
 }
 
-bool path_file_exists(const wchar_t* path)
+bool set_file_attributes(const wchar_t* path, std::uint32_t attributes)
+{
+	return RWZ_TRACE_WIN(set_file_attributes_untraced(path, attributes),
+	                     "%ls attributes=0x%x",
+	                     path ? path : L"(null)",
+	                     attributes);
+}
+
+static bool path_file_exists_untraced(const wchar_t* path)
 {
 	assert(path != nullptr);
 	return get_file_attributes(path) != INVALID_FILE_ATTRIBUTES;
 }
 
-bool move_file_ex(const wchar_t* from, const wchar_t* to, std::uint32_t flags)
+bool path_file_exists(const wchar_t* path)
+{
+	return RWZ_TRACE_WIN(path_file_exists_untraced(path),
+	                     "%ls",
+	                     path ? path : L"(null)");
+}
+
+static bool move_file_ex_untraced(const wchar_t* from, const wchar_t* to,
+                                  std::uint32_t flags)
 {
 	assert(from != nullptr && to != nullptr);
 	std::optional<rwz::fs::mounts::route> rf;
@@ -833,13 +1026,31 @@ bool move_file_ex(const wchar_t* from, const wchar_t* to, std::uint32_t flags)
 	return true;
 }
 
-bool move_file(const wchar_t* from, const wchar_t* to)
+bool move_file_ex(const wchar_t* from, const wchar_t* to, std::uint32_t flags)
+{
+	return RWZ_TRACE_WIN(move_file_ex_untraced(from, to, flags),
+	                     "%ls -> %ls flags=0x%x",
+	                     from ? from : L"(null)",
+	                     to ? to : L"(null)",
+	                     flags);
+}
+
+static bool move_file_untraced(const wchar_t* from, const wchar_t* to)
 {
 	return move_file_ex(from, to, 0);
 }
 
-std::uint32_t get_temp_file_name(const wchar_t* dir, const wchar_t* prefix,
-                                 std::uint32_t unique, wchar_t* out)
+bool move_file(const wchar_t* from, const wchar_t* to)
+{
+	return RWZ_TRACE_WIN(move_file_untraced(from, to),
+	                     "%ls -> %ls",
+	                     from ? from : L"(null)",
+	                     to ? to : L"(null)");
+}
+
+static std::uint32_t get_temp_file_name_untraced(const wchar_t* dir,
+                                                 const wchar_t* prefix,
+                                                 std::uint32_t unique, wchar_t* out)
 {
 	assert(dir != nullptr && prefix != nullptr && out != nullptr); // out holds
 	                                                               // MAX_PATH
@@ -884,6 +1095,16 @@ std::uint32_t get_temp_file_name(const wchar_t* dir, const wchar_t* prefix,
 	}
 	SetLastError(ERROR_FILE_EXISTS);
 	return 0;
+}
+
+std::uint32_t get_temp_file_name(const wchar_t* dir, const wchar_t* prefix,
+                                 std::uint32_t unique, wchar_t* out)
+{
+	return RWZ_TRACE_WIN(get_temp_file_name_untraced(dir, prefix, unique, out),
+	                     "%ls prefix=%ls unique=%u",
+	                     dir ? dir : L"(null)",
+	                     prefix ? prefix : L"(null)",
+	                     unique);
 }
 
 } // namespace rwz::win32

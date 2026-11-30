@@ -1,4 +1,5 @@
 #include "rwzfs/fs/filesystem.h"
+#include "rwzfs/trace.h"
 
 #include <cassert>
 #include <chrono>
@@ -188,7 +189,7 @@ void copy(const path& from, const path& to, stdfs::copy_options options,
 	stdfs::copy(src, dst, options, ec);
 }
 
-bool create_directories(const path& in, std::error_code& ec)
+static bool create_directories_untraced(const path& in, std::error_code& ec)
 {
 	const auto p = resolve_no_follow(in, ec);
 	if (ec) {
@@ -232,6 +233,14 @@ bool create_directories(const path& in, std::error_code& ec)
 	}
 	ec.clear();
 	return created;
+}
+
+bool create_directories(const path& in, std::error_code& ec)
+{
+	return RWZ_TRACE_CALL_EC(ec,
+	                         create_directories_untraced(in, ec),
+	                         "%s",
+	                         in.string().c_str());
 }
 
 bool is_regular_file(const path& in, std::error_code& ec)
@@ -500,7 +509,7 @@ path read_symlink(const path& in, std::error_code& ec)
 	return stdfs::read_symlink(p, ec);
 }
 
-bool create_directory(const path& in, std::error_code& ec)
+static bool create_directory_untraced(const path& in, std::error_code& ec)
 {
 	const auto p = resolve_no_follow(in, ec);
 	if (ec) {
@@ -518,6 +527,14 @@ bool create_directory(const path& in, std::error_code& ec)
 		return !ec;
 	}
 	return stdfs::create_directory(p, ec);
+}
+
+bool create_directory(const path& in, std::error_code& ec)
+{
+	return RWZ_TRACE_CALL_EC(ec,
+	                         create_directory_untraced(in, ec),
+	                         "%s",
+	                         in.string().c_str());
 }
 
 stdfs::space_info space(const path& in, std::error_code& ec)
@@ -589,7 +606,7 @@ void last_write_time(const path& in, stdfs::file_time_type t, std::error_code& e
 	stdfs::last_write_time(p, t, ec);
 }
 
-std::uintmax_t remove_all(const path& in, std::error_code& ec)
+static std::uintmax_t remove_all_untraced(const path& in, std::error_code& ec)
 {
 	const auto p = resolve_no_follow(in, ec);
 	if (ec) {
@@ -614,6 +631,14 @@ std::uintmax_t remove_all(const path& in, std::error_code& ec)
 	return stdfs::remove_all(p, ec);
 }
 
+std::uintmax_t remove_all(const path& in, std::error_code& ec)
+{
+	return RWZ_TRACE_CALL_EC(ec,
+	                         remove_all_untraced(in, ec),
+	                         "%s",
+	                         in.string().c_str());
+}
+
 void resize_file(const path& in, std::uintmax_t size, std::error_code& ec)
 {
 	const auto p = resolve(in, ec);
@@ -631,7 +656,7 @@ void resize_file(const path& in, std::uintmax_t size, std::error_code& ec)
 	stdfs::resize_file(p, size, ec);
 }
 
-bool remove(const path& in, std::error_code& ec)
+static bool remove_untraced(const path& in, std::error_code& ec)
 {
 	const auto p = resolve_no_follow(in, ec);
 	if (ec) {
@@ -659,7 +684,12 @@ bool remove(const path& in, std::error_code& ec)
 	return stdfs::remove(p, ec);
 }
 
-void rename(const path& from, const path& to, std::error_code& ec)
+bool remove(const path& in, std::error_code& ec)
+{
+	return RWZ_TRACE_CALL_EC(ec, remove_untraced(in, ec), "%s", in.string().c_str());
+}
+
+static void rename_untraced(const path& from, const path& to, std::error_code& ec)
 {
 	const auto src = resolve_no_follow(from, ec);
 	if (ec) {
@@ -686,6 +716,15 @@ void rename(const path& from, const path& to, std::error_code& ec)
 		return;
 	}
 	stdfs::rename(src, dst, ec);
+}
+
+void rename(const path& from, const path& to, std::error_code& ec)
+{
+	RWZ_TRACE_CALL_EC(ec,
+	                  rename_untraced(from, to, ec),
+	                  "%s -> %s",
+	                  from.string().c_str(),
+	                  to.string().c_str());
 }
 
 } // namespace rwz::fs

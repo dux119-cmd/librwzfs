@@ -57,11 +57,13 @@ endif()
 # ---- What to build ----------------------------------------------------------------
 option(RWZFS_BUILD_TESTS "Build the test suite" ${PROJECT_IS_TOP_LEVEL})
 option(RWZFS_BUILD_EXAMPLES "Build the examples and tools" ${PROJECT_IS_TOP_LEVEL})
+# Records one line per wrapper call (see include/rwzfs/trace.h). Off by default: when off, the trace macro is removed
+# entirely and costs nothing.
+option(RWZFS_TRACE "Trace the rwz POSIX wrappers to a file (RWZFS_TRACE_FILE) or stderr" OFF)
 option(RWZFS_SANITIZE "AddressSanitizer and UndefinedBehaviorSanitizer build, with tests" OFF)
 option(RWZFS_USE_CCACHE "Use ccache when it is installed" ON)
 option(RWZFS_PCH "Precompiled headers for the common standard headers" ON)
 option(RWZFS_SIZE_OPTIMIZED "Release builds for size (-Os, per-function sections)" ON)
-
 # The managed dependencies (RWZFS_DEPS=scripts) live beside the top-level build/, so every build shares them.
 set(RWZFS_DEPS_DIR "${CMAKE_SOURCE_DIR}/build-deps" CACHE PATH
     "Where the managed dependencies are installed. Outside build/, so cleaning build/ keeps them.")

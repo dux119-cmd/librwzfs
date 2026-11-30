@@ -22,11 +22,19 @@
     "nlohmann-json",
     "pkgconf",
     "parallel-hashmap",
-    "libarchive",
     "xxhash",
     "range-v3",
     "utfcpp",
     "zstd",
+    {
+      "name": "libarchive",
+      "default-features": false,
+      "features": []
+    },
+    {
+      "name": "libflac",
+      "default-features": false
+    },
     {
       "name": "vcpkg-cmake",
       "host": true
@@ -46,4 +54,3 @@
     "tools"
   ]
 }
-

@@ -1,4 +1,5 @@
 #include "rwzfs/io/posix.h"
+#include "rwzfs/trace.h"
 
 #if !defined(_WIN32)
 
@@ -58,7 +59,7 @@ std::optional<fs::path> resolved(const char* text, bool follow_final = true)
 // Every path wrapper resolves its argument (CWD-05) first. Archive paths go to
 // archive_io, everything else passes through to the host call.
 
-int close(int fd)
+static int close_untraced(int fd)
 {
 	if (ov::owns(fd)) {
 		return ov::close(fd);
@@ -66,7 +67,12 @@ int close(int fd)
 	return aio::is_fd(fd) ? aio::close(fd) : ::close(fd);
 }
 
-ssize_t read(int fd, void* buf, std::size_t count)
+int close(int fd)
+{
+	return RWZ_TRACE_CALL(close_untraced(fd), "fd=%d", fd);
+}
+
+static ssize_t read_untraced(int fd, void* buf, std::size_t count)
 {
 	if (ov::owns(fd)) {
 		return ov::read(fd, buf, count);
@@ -74,7 +80,12 @@ ssize_t read(int fd, void* buf, std::size_t count)
 	return aio::is_fd(fd) ? aio::read(fd, buf, count) : ::read(fd, buf, count);
 }
 
-ssize_t write(int fd, const void* buf, std::size_t count)
+ssize_t read(int fd, void* buf, std::size_t count)
+{
+	return RWZ_TRACE_CALL(read_untraced(fd, buf, count), "fd=%d count=%zu", fd, count);
+}
+
+static ssize_t write_untraced(int fd, const void* buf, std::size_t count)
 {
 	if (ov::owns(fd)) {
 		return ov::write(fd, buf, count);
@@ -86,7 +97,12 @@ ssize_t write(int fd, const void* buf, std::size_t count)
 	return ::write(fd, buf, count);
 }
 
-int open(const char* path, int flags, mode_t mode)
+ssize_t write(int fd, const void* buf, std::size_t count)
+{
+	return RWZ_TRACE_CALL(write_untraced(fd, buf, count), "fd=%d count=%zu", fd, count);
+}
+
+static int open_untraced(const char* path, int flags, mode_t mode)
 {
 	const auto p = resolved(path);
 	if (!p) {
@@ -99,12 +115,21 @@ int open(const char* path, int flags, mode_t mode)
 	return ::open(p->c_str(), flags, mode);
 }
 
+int open(const char* path, int flags, mode_t mode)
+{
+	return RWZ_TRACE_CALL(open_untraced(path, flags, mode),
+	                      "%s flags=0x%x mode=%o",
+	                      path ? path : "(null)",
+	                      flags,
+	                      static_cast<unsigned>(mode));
+}
+
 int open(const char* path, int flags)
 {
 	return open(path, flags, 0666);
 }
 
-int stat(const char* path, struct stat* buf)
+static int stat_untraced(const char* path, struct stat* buf)
 {
 	const auto p = resolved(path);
 	if (!p) {
@@ -114,6 +139,11 @@ int stat(const char* path, struct stat* buf)
 		return r->overlay.empty() ? aio::stat(*r, buf) : ov::stat(*r, buf);
 	}
 	return ::stat(p->c_str(), buf);
+}
+
+int stat(const char* path, struct stat* buf)
+{
+	return RWZ_TRACE_CALL(stat_untraced(path, buf), "%s", path ? path : "(null)");
 }
 
 int ioctl(int fd, unsigned long request)
@@ -187,7 +217,7 @@ int ioctl(int fd, unsigned long request, void* arg)
 	return ::ioctl(fd, request, arg);
 }
 
-off_t lseek(int fd, off_t offset, int whence)
+static off_t lseek_untraced(int fd, off_t offset, int whence)
 {
 	if (ov::owns(fd)) {
 		return ov::seek(fd, offset, whence);
@@ -196,7 +226,16 @@ off_t lseek(int fd, off_t offset, int whence)
 	                      : ::lseek(fd, offset, whence);
 }
 
-int unlink(const char* path)
+off_t lseek(int fd, off_t offset, int whence)
+{
+	return RWZ_TRACE_CALL(lseek_untraced(fd, offset, whence),
+	                      "fd=%d offset=%lld whence=%d",
+	                      fd,
+	                      static_cast<long long>(offset),
+	                      whence);
+}
+
+static int unlink_untraced(const char* path)
 {
 	const auto p = resolved(path, false);
 	if (!p) {
@@ -208,6 +247,11 @@ int unlink(const char* path)
 	return ::unlink(p->c_str());
 }
 
+int unlink(const char* path)
+{
+	return RWZ_TRACE_CALL(unlink_untraced(path), "%s", path ? path : "(null)");
+}
+
 void* mmap(void* addr, std::size_t length, int prot, int flags, int fd, off_t offset)
 {
 	if (ov::owns(fd) || aio::is_fd(fd)) {
@@ -217,7 +261,7 @@ void* mmap(void* addr, std::size_t length, int prot, int flags, int fd, off_t of
 	return ::mmap(addr, length, prot, flags, fd, offset);
 }
 
-char* realpath(const char* path, char* out)
+static char* realpath_untraced(const char* path, char* out)
 {
 	const auto p = resolved(path);
 	if (!p) {
@@ -230,7 +274,12 @@ char* realpath(const char* path, char* out)
 	return ::realpath(p->c_str(), out);
 }
 
-DIR* opendir(const char* path)
+char* realpath(const char* path, char* out)
+{
+	return RWZ_TRACE_CALL(realpath_untraced(path, out), "%s", path ? path : "(null)");
+}
+
+static DIR* opendir_untraced(const char* path)
 {
 	const auto p = resolved(path);
 	if (!p) {
@@ -242,9 +291,19 @@ DIR* opendir(const char* path)
 	return ::opendir(p->c_str());
 }
 
-struct dirent* readdir(DIR* dir)
+DIR* opendir(const char* path)
+{
+	return RWZ_TRACE_CALL(opendir_untraced(path), "%s", path ? path : "(null)");
+}
+
+static struct dirent* readdir_untraced(DIR* dir)
 {
 	return aio::is_dir(dir) ? aio::readdir(dir) : ::readdir(dir);
+}
+
+struct dirent* readdir(DIR* dir)
+{
+	return RWZ_TRACE_CALL(readdir_untraced(dir), "dir=%p", static_cast<void*>(dir));
 }
 
 int closedir(DIR* dir)
@@ -252,7 +311,7 @@ int closedir(DIR* dir)
 	return aio::is_dir(dir) ? aio::closedir(dir) : ::closedir(dir);
 }
 
-int mkdir(const char* path, mode_t mode)
+static int mkdir_untraced(const char* path, mode_t mode)
 {
 	const auto p = resolved(path, false);
 	if (!p) {
@@ -265,7 +324,15 @@ int mkdir(const char* path, mode_t mode)
 	return ::mkdir(p->c_str(), mode);
 }
 
-int rmdir(const char* path)
+int mkdir(const char* path, mode_t mode)
+{
+	return RWZ_TRACE_CALL(mkdir_untraced(path, mode),
+	                      "%s mode=%o",
+	                      path ? path : "(null)",
+	                      static_cast<unsigned>(mode));
+}
+
+static int rmdir_untraced(const char* path)
 {
 	const auto p = resolved(path, false);
 	if (!p) {
@@ -277,7 +344,12 @@ int rmdir(const char* path)
 	return ::rmdir(p->c_str());
 }
 
-int truncate(const char* path, off_t length)
+int rmdir(const char* path)
+{
+	return RWZ_TRACE_CALL(rmdir_untraced(path), "%s", path ? path : "(null)");
+}
+
+static int truncate_untraced(const char* path, off_t length)
 {
 	const auto p = resolved(path);
 	if (!p) {
@@ -290,7 +362,15 @@ int truncate(const char* path, off_t length)
 	return ::truncate(p->c_str(), length);
 }
 
-int access(const char* path, int mode)
+int truncate(const char* path, off_t length)
+{
+	return RWZ_TRACE_CALL(truncate_untraced(path, length),
+	                      "%s length=%lld",
+	                      path ? path : "(null)",
+	                      static_cast<long long>(length));
+}
+
+static int access_untraced(const char* path, int mode)
 {
 	const auto p = resolved(path);
 	if (!p) {
@@ -303,7 +383,15 @@ int access(const char* path, int mode)
 	return ::access(p->c_str(), mode);
 }
 
-int fsync(int fd)
+int access(const char* path, int mode)
+{
+	return RWZ_TRACE_CALL(access_untraced(path, mode),
+	                      "%s mode=%d",
+	                      path ? path : "(null)",
+	                      mode);
+}
+
+static int fsync_untraced(int fd)
 {
 	if (ov::owns(fd)) {
 		return ov::fsync(fd);
@@ -311,8 +399,13 @@ int fsync(int fd)
 	return aio::is_fd(fd) ? aio::fsync(fd) : ::fsync(fd);
 }
 
+int fsync(int fd)
+{
+	return RWZ_TRACE_CALL(fsync_untraced(fd), "fd=%d", fd);
+}
+
 // METADATA-2: see posix.h for the rules on archive descriptors.
-int fstat(int fd, struct stat* buf)
+static int fstat_untraced(int fd, struct stat* buf)
 {
 	if (ov::owns(fd)) {
 		return ov::fstat(fd, buf); // reads the state; a deferred file
@@ -324,7 +417,12 @@ int fstat(int fd, struct stat* buf)
 	return ::fstat(fd, buf);
 }
 
-int ftruncate(int fd, off_t length)
+int fstat(int fd, struct stat* buf)
+{
+	return RWZ_TRACE_CALL(fstat_untraced(fd, buf), "fd=%d", fd);
+}
+
+static int ftruncate_untraced(int fd, off_t length)
 {
 	if (ov::owns(fd)) {
 		return ov::ftruncate(fd, length); // a deferred write descriptor:
@@ -337,7 +435,15 @@ int ftruncate(int fd, off_t length)
 	return ::ftruncate(fd, length);
 }
 
-int futimens(int fd, const struct timespec times[2])
+int ftruncate(int fd, off_t length)
+{
+	return RWZ_TRACE_CALL(ftruncate_untraced(fd, length),
+	                      "fd=%d length=%lld",
+	                      fd,
+	                      static_cast<long long>(length));
+}
+
+static int futimens_untraced(int fd, const struct timespec times[2])
 {
 	if (ov::owns(fd)) {
 		const int host = ov::host_fd(fd);
@@ -351,9 +457,14 @@ int futimens(int fd, const struct timespec times[2])
 	return ::futimens(fd, times);
 }
 
+int futimens(int fd, const struct timespec times[2])
+{
+	return RWZ_TRACE_CALL(futimens_untraced(fd, times), "fd=%d", fd);
+}
+
 #if defined(__APPLE__)
-int fsetxattr(int fd, const char* name, const void* value, size_t size,
-              uint32_t position, int options)
+static int fsetxattr_untraced(int fd, const char* name, const void* value,
+                              size_t size, uint32_t position, int options)
 {
 	if (ov::owns(fd)) {
 		fd = ov::host_fd(fd); // a deferred write descriptor: copy up,
@@ -369,8 +480,19 @@ int fsetxattr(int fd, const char* name, const void* value, size_t size,
 	return ::fsetxattr(fd, name, value, size, position, options);
 }
 
-ssize_t getxattr(const char* path, const char* name, void* value, size_t size,
-                 uint32_t position, int options)
+int fsetxattr(int fd, const char* name, const void* value, size_t size,
+              uint32_t position, int options)
+{
+	return RWZ_TRACE_CALL(fsetxattr_untraced(fd, name, value, size, position, options),
+	                      "fd=%d name=%s size=%zu options=%d",
+	                      fd,
+	                      name ? name : "(null)",
+	                      size,
+	                      options);
+}
+
+static ssize_t getxattr_untraced(const char* path, const char* name, void* value,
+                                 size_t size, uint32_t position, int options)
 {
 	const auto p = resolved(path);
 	if (!p) {
@@ -383,8 +505,18 @@ ssize_t getxattr(const char* path, const char* name, void* value, size_t size,
 	return ::getxattr(p->c_str(), name, value, size, position, options);
 }
 
-int setxattr(const char* path, const char* name, const void* value, size_t size,
-             uint32_t position, int options)
+ssize_t getxattr(const char* path, const char* name, void* value, size_t size,
+                 uint32_t position, int options)
+{
+	return RWZ_TRACE_CALL(getxattr_untraced(path, name, value, size, position, options),
+	                      "%s name=%s size=%zu",
+	                      path ? path : "(null)",
+	                      name ? name : "(null)",
+	                      size);
+}
+
+static int setxattr_untraced(const char* path, const char* name, const void* value,
+                             size_t size, uint32_t position, int options)
 {
 	const auto p = resolved(path);
 	if (!p) {
@@ -396,8 +528,20 @@ int setxattr(const char* path, const char* name, const void* value, size_t size,
 	}
 	return ::setxattr(p->c_str(), name, value, size, position, options);
 }
+
+int setxattr(const char* path, const char* name, const void* value, size_t size,
+             uint32_t position, int options)
+{
+	return RWZ_TRACE_CALL(setxattr_untraced(path, name, value, size, position, options),
+	                      "%s name=%s size=%zu options=%d",
+	                      path ? path : "(null)",
+	                      name ? name : "(null)",
+	                      size,
+	                      options);
+}
 #elif defined(__linux__)
-int fsetxattr(int fd, const char* name, const void* value, size_t size, int flags)
+static int fsetxattr_untraced(int fd, const char* name, const void* value,
+                              size_t size, int flags)
 {
 	if (ov::owns(fd)) {
 		fd = ov::host_fd(fd); // a deferred write descriptor: copy up,
@@ -413,7 +557,18 @@ int fsetxattr(int fd, const char* name, const void* value, size_t size, int flag
 	return ::fsetxattr(fd, name, value, size, flags);
 }
 
-ssize_t getxattr(const char* path, const char* name, void* value, size_t size)
+int fsetxattr(int fd, const char* name, const void* value, size_t size, int flags)
+{
+	return RWZ_TRACE_CALL(fsetxattr_untraced(fd, name, value, size, flags),
+	                      "fd=%d name=%s size=%zu flags=%d",
+	                      fd,
+	                      name ? name : "(null)",
+	                      size,
+	                      flags);
+}
+
+static ssize_t getxattr_untraced(const char* path, const char* name,
+                                 void* value, size_t size)
 {
 	const auto p = resolved(path);
 	if (!p) {
@@ -426,8 +581,17 @@ ssize_t getxattr(const char* path, const char* name, void* value, size_t size)
 	return ::getxattr(p->c_str(), name, value, size);
 }
 
-int setxattr(const char* path, const char* name, const void* value, size_t size,
-             int flags)
+ssize_t getxattr(const char* path, const char* name, void* value, size_t size)
+{
+	return RWZ_TRACE_CALL(getxattr_untraced(path, name, value, size),
+	                      "%s name=%s size=%zu",
+	                      path ? path : "(null)",
+	                      name ? name : "(null)",
+	                      size);
+}
+
+static int setxattr_untraced(const char* path, const char* name,
+                             const void* value, size_t size, int flags)
 {
 	const auto p = resolved(path);
 	if (!p) {
@@ -439,10 +603,21 @@ int setxattr(const char* path, const char* name, const void* value, size_t size,
 	}
 	return ::setxattr(p->c_str(), name, value, size, flags);
 }
+
+int setxattr(const char* path, const char* name, const void* value, size_t size,
+             int flags)
+{
+	return RWZ_TRACE_CALL(setxattr_untraced(path, name, value, size, flags),
+	                      "%s name=%s size=%zu flags=%d",
+	                      path ? path : "(null)",
+	                      name ? name : "(null)",
+	                      size,
+	                      flags);
+}
 #endif
 
 // POSIX-19 / CWD-04
-char* getcwd(char* buf, std::size_t size)
+static char* getcwd_untraced(char* buf, std::size_t size)
 {
 	const auto archive = rwz::fs::cwd::archive_cwd();
 	if (!archive) {
@@ -476,8 +651,13 @@ char* getcwd(char* buf, std::size_t size)
 	return buf;
 }
 
+char* getcwd(char* buf, std::size_t size)
+{
+	return RWZ_TRACE_CALL(getcwd_untraced(buf, size), "size=%zu", size);
+}
+
 // CWD-03
-int chdir(const char* path)
+static int chdir_untraced(const char* path)
 {
 	std::error_code ec;
 	fs::change_directory(fs::path(path), ec);
@@ -486,6 +666,11 @@ int chdir(const char* path)
 		return -1;
 	}
 	return 0;
+}
+
+int chdir(const char* path)
+{
+	return RWZ_TRACE_CALL(chdir_untraced(path), "%s", path ? path : "(null)");
 }
 
 // Archive globbing is not implemented, so archive patterns abort with ENOTSUP.
@@ -522,7 +707,7 @@ void globfree(glob_t* out)
 	out->gl_pathv = nullptr;
 }
 
-int chmod(const char* path, mode_t mode)
+static int chmod_untraced(const char* path, mode_t mode)
 {
 	const auto p = resolved(path);
 	if (!p) {
@@ -535,7 +720,16 @@ int chmod(const char* path, mode_t mode)
 	return ::chmod(p->c_str(), mode);
 }
 
-int utimensat(int dirfd, const char* path, const struct timespec times[2], int flags)
+int chmod(const char* path, mode_t mode)
+{
+	return RWZ_TRACE_CALL(chmod_untraced(path, mode),
+	                      "%s mode=%o",
+	                      path ? path : "(null)",
+	                      static_cast<unsigned>(mode));
+}
+
+static int utimensat_untraced(int dirfd, const char* path,
+                              const struct timespec times[2], int flags)
 {
 	const auto p = resolved(path, (flags & AT_SYMLINK_NOFOLLOW) == 0);
 	if (!p) {
@@ -557,6 +751,15 @@ int utimensat(int dirfd, const char* path, const struct timespec times[2], int f
 		return ov::set_mtime(*r, seconds);
 	}
 	return ::utimensat(dirfd, p->c_str(), times, flags);
+}
+
+int utimensat(int dirfd, const char* path, const struct timespec times[2], int flags)
+{
+	return RWZ_TRACE_CALL(utimensat_untraced(dirfd, path, times, flags),
+	                      "dirfd=%d %s flags=%d",
+	                      dirfd,
+	                      path ? path : "(null)",
+	                      flags);
 }
 
 } // namespace rwz::posix

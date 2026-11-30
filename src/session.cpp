@@ -1,4 +1,5 @@
 #include "rwzfs/session.h"
+#include "rwzfs/trace.h"
 
 #include <cassert>
 #include <chrono>
@@ -111,6 +112,11 @@ std::expected<session, MountError> session::open(const std::filesystem::path& ar
 	                                                   // routes everything
 	                                                   // under it
 	const MountError err = mount_archive(archive, root, mount);
+	RWZ_TRACE_EVENT("mount",
+	                "%s at %s -> %d",
+	                absolute_archive.string().c_str(),
+	                root.string().c_str(),
+	                static_cast<int>(err));
 	if (err != MountError::None) {
 		return std::unexpected(err);
 	}
@@ -158,6 +164,7 @@ void session::close() noexcept
 		return;
 	}
 	assert(!root_.empty()); // a mounted session always has its root
+	RWZ_TRACE_EVENT("unmount", "%s", root_.string().c_str());
 	unmount_archive(root_);
 	mounted_ = false;
 	// An archive that was mounted but never written to leaves no overlay:

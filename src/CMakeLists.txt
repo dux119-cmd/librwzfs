@@ -34,6 +34,10 @@ endif()
 add_library(rwzfs ${RWZFS_SOURCES})
 target_include_directories(rwzfs PUBLIC "${PROJECT_SOURCE_DIR}/include")
 rwzfs_warnings(rwzfs)
+if(RWZFS_TRACE)
+  target_sources(rwzfs PRIVATE trace.cpp)
+  target_compile_definitions(rwzfs PRIVATE RWZFS_TRACE=1)
+endif()
 if(MSVC)
   # The C runtime's fopen is the deliberate, portable call (C4996 asks for fopen_s, which is MSVC-only). Scoped to this
   # target, so a project that vendors rwzfs keeps its own settings.
@@ -48,6 +52,7 @@ endif()
 if(RWZFS_SIZE_OPTIMIZED AND NOT MSVC)
   target_compile_options(rwzfs PRIVATE $<$<CONFIG:Release,MinSizeRel>:-Os -ffunction-sections -fdata-sections>)
 endif()
+
 
 if(RWZFS_PCH)
   target_precompile_headers(rwzfs PRIVATE ${RWZFS_PCH_HEADERS})

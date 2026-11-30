@@ -84,6 +84,7 @@ from scratch. To force a rebuild without a version change, delete `build-deps/`.
   own flags, as it always has.
 - Windows uses MSVC with the static C runtime. The scripts run under Git for Windows' bash; CMake
   looks for that bash first, because a `bash` on PATH may be WSL's.
+
 - Building takes a long time on one CPU. Keep `build-deps/` between builds.
 - Release archives (Boost) are pinned by SHA-256 in `versions.sh`. `fetch_archive` checks the
   hash before extracting, and deletes a mismatched download. Git-cloned sources are pinned by tag.

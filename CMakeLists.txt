@@ -8,7 +8,7 @@ cmake_minimum_required(VERSION 3.21)
 #   RWZFS_BUILD_TESTS     the test suite   (on in a standalone build; off when vendored)
 #   RWZFS_BUILD_EXAMPLES  the examples and tools (on in a standalone build; off when vendored)
 #   RWZFS_SANITIZE        AddressSanitizer and UndefinedBehaviorSanitizer build, with tests
-#   RWZFS_USE_JEMALLOC, RWZFS_PCH, RWZFS_SIZE_OPTIMIZED, RWZFS_USE_CCACHE, RWZFS_DEPS_DIR
+#   RWZFS_PCH, RWZFS_SIZE_OPTIMIZED, RWZFS_USE_CCACHE, RWZFS_DEPS_DIR
 # A standalone build is Debug (single-config generators) with tests and examples. A vendored copy (add_subdirectory)
 # uses the parent's build type, and Release if the parent has none, with neither tests nor examples.
 
@@ -61,13 +61,7 @@ option(RWZFS_SANITIZE "AddressSanitizer and UndefinedBehaviorSanitizer build, wi
 option(RWZFS_USE_CCACHE "Use ccache when it is installed" ON)
 option(RWZFS_PCH "Precompiled headers for the common standard headers" ON)
 option(RWZFS_SIZE_OPTIMIZED "Release builds for size (-Os, per-function sections)" ON)
-if(WIN32)
-  set(_rwz_jemalloc_default OFF)  # not built for MSVC (scripts/deps)
-else()
-  set(_rwz_jemalloc_default ON)
-endif()
-option(RWZFS_USE_JEMALLOC "Link the static jemalloc from scripts/deps (replaces malloc in the final executable)"
-       ${_rwz_jemalloc_default})
+
 # The managed dependencies (RWZFS_DEPS=scripts) live beside the top-level build/, so every build shares them.
 set(RWZFS_DEPS_DIR "${CMAKE_SOURCE_DIR}/build-deps" CACHE PATH
     "Where the managed dependencies are installed. Outside build/, so cleaning build/ keeps them.")

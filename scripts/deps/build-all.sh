@@ -8,7 +8,6 @@
 #   DEPS_WORK    scratch area (default: $DEPS_PREFIX/work), removed after success unless KEEP_WORK=1
 #   JOBS         parallel jobs
 #   WITH_TESTS   1 to build googletest (for rwzfs's tests)
-#   JEMALLOC     0 to skip jemalloc (default 1)
 #   ONLY         comma list of steps to build, e.g. ONLY=zstd,fmt (default: all)
 #   DRY_RUN      1 to print the plan and build nothing
 set -euo pipefail
@@ -18,7 +17,6 @@ export DEPS_PREFIX="${DEPS_PREFIX:-$HERE/../../build-deps}"
 
 # Build order matters: libarchive needs zlib, dwarfs needs everything else.
 STEPS=(zlib zstd xxhash fmt flac openssl libarchive boost utfcpp json phmap)
-if [[ "${JEMALLOC:-1}" == 1 ]]; then STEPS+=(jemalloc); fi
 if [[ "${WITH_TESTS:-0}" == 1 ]]; then STEPS+=(googletest); fi
 STEPS+=(windows-shims dwarfs)
 

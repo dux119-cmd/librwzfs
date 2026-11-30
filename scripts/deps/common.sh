@@ -4,7 +4,7 @@
 #
 # A builder sets DEP_OPTIMIZE before sourcing this file:
 #   size   (default): -Os, one section per function, hidden symbols, MinSizeRel
-#   speed            : -Ofast (zstd, xxHash, jemalloc), Release
+#   speed            : -Ofast (zstd, xxHash), Release
 #
 # Environment (build-all.sh sets these; a single step can be run with them set by hand):
 #   DEPS_PREFIX  install prefix (default: <repo>/build-deps)

@@ -49,24 +49,6 @@ if(RWZFS_SIZE_OPTIMIZED AND NOT MSVC)
   target_compile_options(rwzfs PRIVATE $<$<CONFIG:Release,MinSizeRel>:-Os -ffunction-sections -fdata-sections>)
 endif()
 
-# jemalloc (static, built by scripts/deps/jemalloc.sh) replaces malloc in the final executable, for faster, leaner
-# allocation. Set RWZFS_USE_JEMALLOC=OFF to keep the platform allocator.
-if(RWZFS_USE_JEMALLOC)
-  # Static first (scripts/deps builds it into RWZFS_DEPS_DIR; vcpkg installs it on the search path). A shared
-  # jemalloc from the system is accepted too: it also replaces malloc.
-  find_library(RWZFS_JEMALLOC_LIB NAMES libjemalloc.a HINTS "${RWZFS_DEPS_DIR}/lib" NO_DEFAULT_PATH)
-  if(NOT RWZFS_JEMALLOC_LIB)
-    find_library(RWZFS_JEMALLOC_LIB NAMES libjemalloc.a jemalloc)
-  endif()
-  if(RWZFS_JEMALLOC_LIB)
-    find_package(Threads REQUIRED)
-    target_link_libraries(rwzfs PUBLIC "${RWZFS_JEMALLOC_LIB}" Threads::Threads ${CMAKE_DL_LIBS})
-    message(STATUS "rwzfs: linking jemalloc ${RWZFS_JEMALLOC_LIB}")
-  else()
-    message(STATUS "rwzfs: no static jemalloc found; using the platform allocator")
-  endif()
-endif()
-
 if(RWZFS_PCH)
   target_precompile_headers(rwzfs PRIVATE ${RWZFS_PCH_HEADERS})
 endif()

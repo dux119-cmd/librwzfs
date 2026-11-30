@@ -40,8 +40,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y g++-14 ninja-build pkg-config cmake
-          # jemalloc's vcpkg port builds with autotools from the system (autoconf, automake, libtool)
-          sudo apt-get install -y autoconf autoconf-archive automake libtool
 
       - name: Select Xcode and install tools (macOS)
         if: matrix.name == 'macos'
@@ -55,8 +53,6 @@ jobs:
           xcode-select -p
           clang++ --version
           brew install ninja pkg-config cmake
-          # jemalloc's vcpkg port builds with autotools from the system (autoconf, automake, libtool)
-          brew install autoconf autoconf-archive automake libtool
 
       - uses: ilammy/msvc-dev-cmd@v1
         if: matrix.name == 'windows'

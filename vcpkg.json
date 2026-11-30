@@ -2,10 +2,6 @@
   "name": "rwzfs",
   "version-string": "0.1.0",
   "dependencies": [
-    "dwarfs",
-    {
-      "name": "jemalloc",
-      "platform": "!windows"
-    }
+    "dwarfs"
   ]
 }

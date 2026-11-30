@@ -69,7 +69,11 @@ static int close_untraced(int fd)
 
 int close(int fd)
 {
-	return RWZ_TRACE_CALL(close_untraced(fd), "fd=%d", fd);
+	const int rc = RWZ_TRACE_CALL(close_untraced(fd), "fd=%s", RWZ_TRACE_FD(fd));
+	if (rc == 0) {
+		RWZ_TRACE_FORGET_FD(fd);
+	}
+	return rc;
 }
 
 static ssize_t read_untraced(int fd, void* buf, std::size_t count)
@@ -82,7 +86,10 @@ static ssize_t read_untraced(int fd, void* buf, std::size_t count)
 
 ssize_t read(int fd, void* buf, std::size_t count)
 {
-	return RWZ_TRACE_CALL(read_untraced(fd, buf, count), "fd=%d count=%zu", fd, count);
+	return RWZ_TRACE_CALL(read_untraced(fd, buf, count),
+	                      "fd=%s count=%zu",
+	                      RWZ_TRACE_FD(fd),
+	                      count);
 }
 
 static ssize_t write_untraced(int fd, const void* buf, std::size_t count)
@@ -99,7 +106,10 @@ static ssize_t write_untraced(int fd, const void* buf, std::size_t count)
 
 ssize_t write(int fd, const void* buf, std::size_t count)
 {
-	return RWZ_TRACE_CALL(write_untraced(fd, buf, count), "fd=%d count=%zu", fd, count);
+	return RWZ_TRACE_CALL(write_untraced(fd, buf, count),
+	                      "fd=%s count=%zu",
+	                      RWZ_TRACE_FD(fd),
+	                      count);
 }
 
 static int open_untraced(const char* path, int flags, mode_t mode)
@@ -117,11 +127,16 @@ static int open_untraced(const char* path, int flags, mode_t mode)
 
 int open(const char* path, int flags, mode_t mode)
 {
-	return RWZ_TRACE_CALL(open_untraced(path, flags, mode),
-	                      "%s flags=0x%x mode=%o",
-	                      path ? path : "(null)",
-	                      flags,
-	                      static_cast<unsigned>(mode));
+	const int fd = RWZ_TRACE_CALL(open_untraced(path, flags, mode),
+	                              "%s flags=0x%x mode=%o",
+	                              path ? path : "(null)",
+	                              flags,
+	                              static_cast<unsigned>(mode));
+	if (fd >= 0) {
+		RWZ_TRACE_BIND_FD(fd, path); // the label that later calls on fd
+		                             // are shown with
+	}
+	return fd;
 }
 
 int open(const char* path, int flags)
@@ -229,8 +244,8 @@ static off_t lseek_untraced(int fd, off_t offset, int whence)
 off_t lseek(int fd, off_t offset, int whence)
 {
 	return RWZ_TRACE_CALL(lseek_untraced(fd, offset, whence),
-	                      "fd=%d offset=%lld whence=%d",
-	                      fd,
+	                      "fd=%s offset=%lld whence=%d",
+	                      RWZ_TRACE_FD(fd),
 	                      static_cast<long long>(offset),
 	                      whence);
 }
@@ -293,7 +308,11 @@ static DIR* opendir_untraced(const char* path)
 
 DIR* opendir(const char* path)
 {
-	return RWZ_TRACE_CALL(opendir_untraced(path), "%s", path ? path : "(null)");
+	DIR* dir = RWZ_TRACE_CALL(opendir_untraced(path), "%s", path ? path : "(null)");
+	if (dir != nullptr) {
+		RWZ_TRACE_BIND_DIR(dir, path);
+	}
+	return dir;
 }
 
 static struct dirent* readdir_untraced(DIR* dir)
@@ -303,12 +322,23 @@ static struct dirent* readdir_untraced(DIR* dir)
 
 struct dirent* readdir(DIR* dir)
 {
-	return RWZ_TRACE_CALL(readdir_untraced(dir), "dir=%p", static_cast<void*>(dir));
+	return RWZ_TRACE_CALL(readdir_untraced(dir), "dir=%s", RWZ_TRACE_DIR(dir));
+}
+
+static int closedir_untraced(DIR* dir)
+{
+	return aio::is_dir(dir) ? aio::closedir(dir) : ::closedir(dir);
 }
 
 int closedir(DIR* dir)
 {
-	return aio::is_dir(dir) ? aio::closedir(dir) : ::closedir(dir);
+	const int rc = RWZ_TRACE_CALL(closedir_untraced(dir),
+	                              "dir=%s",
+	                              RWZ_TRACE_DIR(dir));
+	if (rc == 0) {
+		RWZ_TRACE_FORGET_DIR(dir);
+	}
+	return rc;
 }
 
 static int mkdir_untraced(const char* path, mode_t mode)
@@ -401,7 +431,7 @@ static int fsync_untraced(int fd)
 
 int fsync(int fd)
 {
-	return RWZ_TRACE_CALL(fsync_untraced(fd), "fd=%d", fd);
+	return RWZ_TRACE_CALL(fsync_untraced(fd), "fd=%s", RWZ_TRACE_FD(fd));
 }
 
 // METADATA-2: see posix.h for the rules on archive descriptors.
@@ -419,7 +449,7 @@ static int fstat_untraced(int fd, struct stat* buf)
 
 int fstat(int fd, struct stat* buf)
 {
-	return RWZ_TRACE_CALL(fstat_untraced(fd, buf), "fd=%d", fd);
+	return RWZ_TRACE_CALL(fstat_untraced(fd, buf), "fd=%s", RWZ_TRACE_FD(fd));
 }
 
 static int ftruncate_untraced(int fd, off_t length)
@@ -438,8 +468,8 @@ static int ftruncate_untraced(int fd, off_t length)
 int ftruncate(int fd, off_t length)
 {
 	return RWZ_TRACE_CALL(ftruncate_untraced(fd, length),
-	                      "fd=%d length=%lld",
-	                      fd,
+	                      "fd=%s length=%lld",
+	                      RWZ_TRACE_FD(fd),
 	                      static_cast<long long>(length));
 }
 
@@ -459,7 +489,7 @@ static int futimens_untraced(int fd, const struct timespec times[2])
 
 int futimens(int fd, const struct timespec times[2])
 {
-	return RWZ_TRACE_CALL(futimens_untraced(fd, times), "fd=%d", fd);
+	return RWZ_TRACE_CALL(futimens_untraced(fd, times), "fd=%s", RWZ_TRACE_FD(fd));
 }
 
 #if defined(__APPLE__)
@@ -484,8 +514,8 @@ int fsetxattr(int fd, const char* name, const void* value, size_t size,
               uint32_t position, int options)
 {
 	return RWZ_TRACE_CALL(fsetxattr_untraced(fd, name, value, size, position, options),
-	                      "fd=%d name=%s size=%zu options=%d",
-	                      fd,
+	                      "fd=%s name=%s size=%zu options=%d",
+	                      RWZ_TRACE_FD(fd),
 	                      name ? name : "(null)",
 	                      size,
 	                      options);
@@ -560,8 +590,8 @@ static int fsetxattr_untraced(int fd, const char* name, const void* value,
 int fsetxattr(int fd, const char* name, const void* value, size_t size, int flags)
 {
 	return RWZ_TRACE_CALL(fsetxattr_untraced(fd, name, value, size, flags),
-	                      "fd=%d name=%s size=%zu flags=%d",
-	                      fd,
+	                      "fd=%s name=%s size=%zu flags=%d",
+	                      RWZ_TRACE_FD(fd),
 	                      name ? name : "(null)",
 	                      size,
 	                      flags);

@@ -16,6 +16,7 @@
 
 #include <cerrno>
 #include <cstdio>
+#include <string>
 #include <system_error>
 #include <type_traits>
 #include <utility>
@@ -78,6 +79,16 @@ auto call_ec(const char* name, const std::error_code& ec, Call&& f,
 // <name> <args>.
 void emit_event(const char* name, const char* args);
 
+// Human labels for descriptors and directories: a descriptor opened at a path
+// is shown as 40:"data/my.file", and a directory as its pointer followed by its
+// path. Unbound numbers are shown as they are.
+void bind_fd(int fd, const char* path);
+void forget_fd(int fd);
+std::string fd_label(int fd);
+void bind_dir(const void* dir, const char* path);
+void forget_dir(const void* dir);
+std::string dir_label(const void* dir);
+
 template <class... Args>
 void event(const char* name, const char* fmt, Args... args)
 {
@@ -90,6 +101,12 @@ void event(const char* name, const char* fmt, Args... args)
 
 #define RWZ_TRACE_EVENT(name, fmt, ...) \
 	::rwz::trace::event(name, fmt, __VA_ARGS__)
+#define RWZ_TRACE_FD(fd)              ::rwz::trace::fd_label(fd).c_str()
+#define RWZ_TRACE_BIND_FD(fd, path)   ::rwz::trace::bind_fd(fd, path)
+#define RWZ_TRACE_FORGET_FD(fd)       ::rwz::trace::forget_fd(fd)
+#define RWZ_TRACE_DIR(dir)            ::rwz::trace::dir_label(dir).c_str()
+#define RWZ_TRACE_BIND_DIR(dir, path) ::rwz::trace::bind_dir(dir, path)
+#define RWZ_TRACE_FORGET_DIR(dir)     ::rwz::trace::forget_dir(dir)
 #define RWZ_TRACE_CALL(expr, ...) \
 	::rwz::trace::call(__func__, [&] { return (expr); }, __VA_ARGS__)
 #define RWZ_TRACE_CALL_EC(ec, expr, ...) \
@@ -98,6 +115,12 @@ void event(const char* name, const char* fmt, Args... args)
 #else
 
 #define RWZ_TRACE_EVENT(name, fmt, ...)  ((void)0)
+#define RWZ_TRACE_FD(fd)                 ""
+#define RWZ_TRACE_BIND_FD(fd, path)      ((void)0)
+#define RWZ_TRACE_FORGET_FD(fd)          ((void)0)
+#define RWZ_TRACE_DIR(dir)               ""
+#define RWZ_TRACE_BIND_DIR(dir, path)    ((void)0)
+#define RWZ_TRACE_FORGET_DIR(dir)        ((void)0)
 #define RWZ_TRACE_CALL(expr, ...)        (expr)
 #define RWZ_TRACE_CALL_EC(ec, expr, ...) (expr)
 

@@ -688,6 +688,7 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 		// --pack-metadata=auto): packed names and packed symlinks,
 		// mtime_only (keep_all_times off) and inodes_have_nlink (the
 		// hardlink table is kept).
+		sopts.metadata.timestamp               = options.timestamp;
 		sopts.metadata.pack_names              = true;
 		sopts.metadata.pack_names_index        = false;
 		sopts.metadata.pack_symlinks           = true;

@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <functional>
 #include <iosfwd>
+#include <optional>
 #include <string>
 
 namespace rwz {
@@ -44,6 +45,9 @@ struct create_options {
 	// when done (create_progress::final).
 	std::function<void(const create_progress&)> on_progress;
 	std::chrono::milliseconds progress_interval{2000};
+	// Every inode gets this time (Unix seconds), as mkdwarfs --set-time.
+	// Empty: the files' own times.
+	std::optional<std::uint64_t> timestamp{};
 };
 
 enum class create_error {

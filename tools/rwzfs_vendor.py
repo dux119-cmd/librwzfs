@@ -357,7 +357,7 @@ def merge_vcpkg(root: Path, lib: Path) -> bool:
         return False
     current.extend(added)
     project.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    print(f"vcpkg.json: added {len(added)} dependency(ies): {str(added)}")
+    print(f"vcpkg.json: added {len(added)} dependency(ies): {', '.join(key(d) for d in added)}")
     return True
 
 

@@ -565,12 +565,12 @@ static std::FILE* fopen_untraced(const char* path, const char* mode)
 
 std::FILE* fopen(const char* path, const char* mode)
 {
-	std::FILE* file = nullptr;
-	(void)RWZ_TRACE_CALL((file = fopen_untraced(path, mode)) ? 0 : -1,
-	                     "%s mode=%s",
-	                     path ? path : "(null)",
-	                     mode ? mode : "(null)");
-	return file;
+	// A pointer result is recorded as exists or null (with errno when
+	// null), so no conditional is needed here.
+	return RWZ_TRACE_CALL(fopen_untraced(path, mode),
+	                      "%s mode=%s",
+	                      path ? path : "(null)",
+	                      mode ? mode : "(null)");
 }
 
 // STDIO-10

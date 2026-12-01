@@ -17,7 +17,6 @@
     "boost-thread",
     "boost-uuid",
     "fmt",
-    "libmagic",
     "libressl",
     "nlohmann-json",
     "pkgconf",

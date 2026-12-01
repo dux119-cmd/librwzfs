@@ -16,7 +16,6 @@ shims() {
     fi
   done
   write_pc zlib "$ZLIB_VERSION" "*zlib*.lib" ""
-  write_pc libarchive "$LIBARCHIVE_VERSION" "archive*.lib" "" "" "zlib"
   write_pc libxxhash "$XXHASH_VERSION" "xxhash*.lib" ""
   write_pc libzstd "$ZSTD_VERSION" "*zstd*.lib" ""
   write_pc flac "$FLAC_VERSION" "FLAC.lib" ""

@@ -14,10 +14,6 @@ vcpkg_from_github(
     HEAD_REF master
 )
 
-vcpkg_check_features(OUT_FEATURE_OPTIONS FEATURE_OPTIONS
-    FEATURES tools WITH_TOOLS
-)
-
 # The same feature set as scripts/deps/dwarfs.sh: zstd and FLAC compression, no FUSE, no optional codecs.
 if(VCPKG_TARGET_IS_OSX)
     # Apple's libc++ lacks std::chrono::from_stream, which dwarfs's timestamp parser uses.
@@ -27,6 +23,13 @@ if(VCPKG_TARGET_IS_OSX)
         WORKING_DIRECTORY "${SOURCE_PATH}"
         LOGNAME patch-apple)
 endif()
+
+# libarchive is not needed: dwarfs uses it only for its filesystem extractor, which rwzfs does not build.
+find_program(RWZ_PYTHON3 NAMES python3 REQUIRED)
+vcpkg_execute_required_process(
+    COMMAND "${RWZ_PYTHON3}" "${CMAKE_CURRENT_LIST_DIR}/patch-dwarfs-no-libarchive.py" "${SOURCE_PATH}"
+    WORKING_DIRECTORY "${SOURCE_PATH}"
+    LOGNAME patch-no-libarchive)
 
 # dwarfs fetches parallel-hashmap with FetchContent unless it finds it by compiling a probe against
 # TRY_RUN_INCLUDE_DIRECTORIES, and vcpkg disables FetchContent downloads. Point the probe, and the
@@ -41,11 +44,11 @@ vcpkg_replace_string("${SOURCE_PATH}/cmake/need_phmap.cmake"
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
     OPTIONS
-        ${FEATURE_OPTIONS}
         # The release tarball ships generated version files; the GitHub tag archive does not.
         -DNIXPKGS_DWARFS_VERSION_OVERRIDE=v${VERSION}
         -DRWZ_PHMAP_INCLUDE_DIR=${CURRENT_INSTALLED_DIR}/include
         -DWITH_LIBDWARFS=ON
+        -DWITH_TOOLS=OFF
         -DWITH_TESTS=OFF
         -DWITH_BENCHMARKS=OFF
         -DWITH_FUZZ=OFF

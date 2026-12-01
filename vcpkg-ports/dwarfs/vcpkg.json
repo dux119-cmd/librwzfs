@@ -26,11 +26,6 @@
     "utfcpp",
     "zstd",
     {
-      "name": "libarchive",
-      "default-features": false,
-      "features": []
-    },
-    {
       "name": "libflac",
       "default-features": false
     },
@@ -42,14 +37,5 @@
       "name": "vcpkg-cmake-config",
       "host": true
     }
-  ],
-  "features": {
-    "tools": {
-      "description": "mkdwarfs, dwarfsck and dwarfsextract",
-      "dependencies": []
-    }
-  },
-  "default-features": [
-    "tools"
   ]
 }

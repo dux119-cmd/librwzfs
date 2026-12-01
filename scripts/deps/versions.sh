@@ -12,7 +12,6 @@ XXHASH_REPO=Cyan4973/xxHash;              XXHASH_TAG=v0.8.3;        XXHASH_VERSI
 FMT_REPO=fmtlib/fmt;                      FMT_TAG=11.0.2
 FLAC_REPO=xiph/flac;                      FLAC_TAG=1.4.3;           FLAC_VERSION=1.4.3
 OPENSSL_REPO=openssl/openssl;             OPENSSL_TAG=openssl-3.4.1; OPENSSL_VERSION=3.4.1
-LIBARCHIVE_REPO=libarchive/libarchive;    LIBARCHIVE_TAG=v3.7.7;    LIBARCHIVE_VERSION=3.7.7
 UTFCPP_REPO=nemtrif/utfcpp;               UTFCPP_TAG=v4.0.6
 JSON_REPO=nlohmann/json;                  JSON_TAG=v3.11.3
 PHMAP_REPO=greg7mdp/parallel-hashmap;     PHMAP_TAG=v1.3.12

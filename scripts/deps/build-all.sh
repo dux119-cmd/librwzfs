@@ -15,8 +15,8 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export DEPS_PREFIX="${DEPS_PREFIX:-$HERE/../../build-deps}"
 
-# Build order matters: libarchive needs zlib, dwarfs needs everything else.
-STEPS=(zlib zstd xxhash fmt flac openssl libarchive boost utfcpp json phmap)
+# Build order: dwarfs needs everything else.
+STEPS=(zlib zstd xxhash fmt flac openssl boost utfcpp json phmap)
 if [[ "${WITH_TESTS:-0}" == 1 ]]; then STEPS+=(googletest); fi
 STEPS+=(windows-shims dwarfs)
 

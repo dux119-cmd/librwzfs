@@ -1,7 +1,7 @@
 # Dependencies: vcpkg, scripts, or system
 
 dwarfs's dependencies come from vcpkg by default. The library's `vcpkg.json` lists `dwarfs`; the overlay port in
-`vcpkg-ports/dwarfs` declares dwarfs's own dependencies (boost, fmt, zstd, libarchive, openssl, and the rest), and vcpkg
+`vcpkg-ports/dwarfs` declares dwarfs's own dependencies (boost, fmt, zstd, openssl, and the rest), and vcpkg
 installs them recursively. dwarfs is not in the vcpkg registry, so the overlay port builds it from the upstream
 release. Without the port (or with the port's build failing), `scripts/deps/dwarfs.sh` builds it from script against
 vcpkg's installed tree, into `build-deps/` beside `build/`.
@@ -32,7 +32,7 @@ tests), and cleaning `build/` keeps it. The libraries are built once.
     scripts/deps/
       versions.sh        every pinned version (the only place a version changes)
       common.sh          shared actions: flags, fetch, cmake install, stamps, dry run, .pc shims
-      zlib.sh zstd.sh xxhash.sh fmt.sh flac.sh openssl.sh libarchive.sh boost.sh
+      zlib.sh zstd.sh xxhash.sh fmt.sh flac.sh openssl.sh boost.sh
       utfcpp.sh json.sh phmap.sh googletest.sh dwarfs.sh
                          one builder per dependency: sets its optimization level, sources common.sh,
                          and registers its build with dep_main

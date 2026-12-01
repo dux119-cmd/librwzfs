@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# zlib: compression library (libarchive needs it). Optimization: size. Versions: versions.sh.
+# zlib: compression library. Optimization: size. Versions: versions.sh.
 # Run by build-all.sh; can also be run alone with DEPS_PREFIX set.
 DEP_OPTIMIZE=size
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"

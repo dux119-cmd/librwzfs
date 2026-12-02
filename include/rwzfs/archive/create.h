@@ -23,6 +23,13 @@ namespace rwz {
 inline constexpr const char* kDefaultCompression = "zstd:level=21";
 inline constexpr unsigned kDefaultBlockSizeBits  = 19;
 
+// A directory under kSmallArchiveBytes is archived with lzma (smaller) and
+// larger blocks. A caller that sets its own compression or block size keeps
+// them. Applied by archive_directory.
+inline constexpr std::uintmax_t kSmallArchiveBytes = 50ULL * 1024 * 1024; // 50 MiB
+inline constexpr const char* kSmallArchiveCompression = "lzma:level=9";
+inline constexpr unsigned kSmallArchiveBlockSizeBits = 22; // 4 MiB (2^22 bytes)
+
 // A snapshot of an archive being written, passed to create_options::on_progress.
 // Only public information: the writer's internal counters are not visible to
 // callers, so progress is the archive file's size so far.

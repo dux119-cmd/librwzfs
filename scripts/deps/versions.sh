@@ -9,6 +9,7 @@
 ZLIB_REPO=madler/zlib;                    ZLIB_TAG=v1.3.1;          ZLIB_VERSION=1.3.1
 ZSTD_REPO=facebook/zstd;                  ZSTD_TAG=v1.5.7;          ZSTD_VERSION=1.5.7
 XXHASH_REPO=Cyan4973/xxHash;              XXHASH_TAG=v0.8.3;        XXHASH_VERSION=0.8.3
+XZ_REPO=tukaani-project/xz;                XZ_TAG=v5.6.3;            XZ_VERSION=5.6.3
 FMT_REPO=fmtlib/fmt;                      FMT_TAG=11.0.2
 FLAC_REPO=xiph/flac;                      FLAC_TAG=1.4.3;           FLAC_VERSION=1.4.3
 OPENSSL_REPO=openssl/openssl;             OPENSSL_TAG=openssl-3.4.1; OPENSSL_VERSION=3.4.1

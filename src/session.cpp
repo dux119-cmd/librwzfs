@@ -465,6 +465,50 @@ std::expected<check_stats, check_error> check_archive(const std::filesystem::pat
 	return stats;
 }
 
+namespace {
+
+// True when the regular files under dir add up to less than limit bytes. Stops
+// counting once the limit is passed.
+bool tree_smaller_than(const std::filesystem::path& dir, std::uintmax_t limit)
+{
+	std::uintmax_t total = 0;
+	std::error_code ec   = {};
+	for (std::filesystem::recursive_directory_iterator
+	             it(dir,
+	                std::filesystem::directory_options::skip_permission_denied,
+	                ec),
+	     end;
+	     !ec && it != end;
+	     it.increment(ec)) {
+		std::error_code entry_ec = {};
+		if (it->is_regular_file(entry_ec) && !entry_ec) {
+			total += it->file_size(entry_ec);
+			if (total >= limit) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// The options for a directory: the small-archive profile when the caller kept
+// the defaults and the directory is small.
+create_options options_for(const std::filesystem::path& source,
+                           const create_options& options)
+{
+	const bool caller_chose = options.compression != kDefaultCompression ||
+	                          options.block_size_bits != kDefaultBlockSizeBits;
+	if (caller_chose || !tree_smaller_than(source, kSmallArchiveBytes)) {
+		return options;
+	}
+	create_options small  = options;
+	small.compression     = kSmallArchiveCompression;
+	small.block_size_bits = kSmallArchiveBlockSizeBits;
+	return small;
+}
+
+} // namespace
+
 std::expected<std::filesystem::path, create_error> archive_directory(
         const std::filesystem::path& name, const std::filesystem::path& source,
         const create_options& options)
@@ -485,7 +529,8 @@ std::expected<std::filesystem::path, create_error> archive_directory(
 		return std::unexpected(create_error::already_exists);
 	}
 
-	if (auto made = create_archive(source, out, options); !made) {
+	if (auto made = create_archive(source, out, options_for(source, options));
+	    !made) {
 		return std::unexpected(made.error());
 	}
 	return out;

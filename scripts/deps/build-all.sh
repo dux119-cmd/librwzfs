@@ -16,7 +16,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export DEPS_PREFIX="${DEPS_PREFIX:-$HERE/../../build-deps}"
 
 # Build order: dwarfs needs everything else.
-STEPS=(zlib zstd xxhash fmt flac openssl boost utfcpp json phmap)
+STEPS=(zlib zstd xxhash fmt flac openssl lzma boost utfcpp json phmap)
 if [[ "${WITH_TESTS:-0}" == 1 ]]; then STEPS+=(googletest); fi
 STEPS+=(windows-shims dwarfs)
 

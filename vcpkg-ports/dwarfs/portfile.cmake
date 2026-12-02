@@ -64,7 +64,7 @@ vcpkg_cmake_configure(
         -DWITH_UNIVERSAL_BINARY=OFF
         -DTRY_ENABLE_FLAC=ON
         -DTRY_ENABLE_LZ4=OFF
-        -DTRY_ENABLE_LZMA=OFF
+        -DTRY_ENABLE_LZMA=ON
         -DTRY_ENABLE_BROTLI=OFF
         -DENABLE_RICEPP=OFF
         -DUSE_JEMALLOC=OFF

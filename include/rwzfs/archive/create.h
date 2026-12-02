@@ -26,9 +26,10 @@ inline constexpr unsigned kDefaultBlockSizeBits  = 19;
 // A directory under kSmallArchiveBytes is archived with lzma (smaller) and
 // larger blocks. A caller that sets its own compression or block size keeps
 // them. Applied by archive_directory.
-inline constexpr std::uintmax_t kSmallArchiveBytes = 50ULL * 1024 * 1024; // 50 MiB
+inline constexpr std::uintmax_t kSmallArchiveBytes = 100ULL * 1024 * 1024; // 100
+                                                                           // MiB
 inline constexpr const char* kSmallArchiveCompression = "lzma:level=9";
-inline constexpr unsigned kSmallArchiveBlockSizeBits = 22; // 4 MiB (2^22 bytes)
+inline constexpr unsigned kSmallArchiveBlockSizeBits = 21; // 2 MiB (2^21 bytes)
 
 // A snapshot of an archive being written, passed to create_options::on_progress.
 // Only public information: the writer's internal counters are not visible to

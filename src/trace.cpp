@@ -16,8 +16,11 @@ namespace {
 // The line being written. An identical line that follows is not printed again:
 // a dot is added to the end of this one.
 struct pending_line {
+	pending_line()
+	        : text(),
+	          open(false) {} // every member in the list: -Weffc++
 	std::string text;
-	bool open = false;
+	bool open;
 };
 
 pending_line& pending()

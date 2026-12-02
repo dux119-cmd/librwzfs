@@ -700,16 +700,28 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 		                                   level9 ? "lzma:level=9"
 						          : "zstd:level=22"));
 
-		dw::writer::segmenter_factory sf(lgr, prog, catmgr, cfg);
+		// mkdwarfs (no categorizers) runs with no manager at all: the
+		// scanner and segmenter then write no category data, so the
+		// archive has no category names and no default category. Level
+		// 9 does the same.
+		const std::shared_ptr<dw::writer::categorizer_manager> scan_catmgr =
+		        level9 ? std::shared_ptr<dw::writer::categorizer_manager>{}
+			       : catmgr;
+		dw::writer::segmenter_factory sf(lgr, prog, scan_catmgr, cfg);
 		dw::writer::entry_factory ef;
 		dw::thread_pool scanner_pool(lgr, access, "scanner", workers);
 		sopts.enable_history        = false; // --no-history
-		sopts.inode.categorizer_mgr = catmgr;
+		sopts.inode.categorizer_mgr = scan_catmgr;
 		// The metadata options of dwarfs's default (mkdwarfs
 		// --pack-metadata=auto): packed names and packed symlinks,
 		// mtime_only (keep_all_times off) and inodes_have_nlink (the
 		// hardlink table is kept).
-		sopts.metadata.timestamp               = options.timestamp;
+		sopts.metadata.timestamp = options.timestamp;
+		// The creation timestamp is left out, as mkdwarfs
+		// --no-create-timestamp: the same input gives the same image.
+		// (Together with --no-history, this is the reproducible setup
+		// of newer mkdwarfs releases.)
+		sopts.metadata.no_create_timestamp     = true;
 		sopts.metadata.pack_names              = true;
 		sopts.metadata.pack_names_index        = false;
 		sopts.metadata.pack_symlinks           = true;

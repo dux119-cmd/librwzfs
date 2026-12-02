@@ -1,6 +1,6 @@
 {
   "name": "dwarfs",
-  "version": "0.15.5",
+  "version": "0.15.10",
   "port-version": 0,
   "description": "Compressed, read-only, deduplicating archive file system (libdwarfs and its command-line tools).",
   "homepage": "https://github.com/mhx/dwarfs",

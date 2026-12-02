@@ -48,9 +48,26 @@ dwarfs::reader::filesystem_options reader_options()
 
 } // namespace
 
+namespace {
+
+// An archive with blocks bigger than 2 MiB and smaller than 250 MiB is loaded
+// whole when it is mounted. A large block costs a long decompression on the
+// first read from it, so the small archive is decompressed once, up front.
+constexpr std::uintmax_t kPreloadMaxArchiveBytes = 250ULL * 1024 * 1024; // 250 MiB
+constexpr std::size_t kPreloadMinBlockBytes = 2ULL * 1024 * 1024; // 2 MiB
+
+} // namespace
+
 dwarfs_backend::dwarfs_backend(const std::filesystem::path& image)
         : fs_(lgr_, os_, image, reader_options())
-{}
+{
+	std::error_code ec;
+	const auto archive_bytes = std::filesystem::file_size(image, ec);
+	if (!ec && archive_bytes < kPreloadMaxArchiveBytes &&
+	    fs_.block_size() > kPreloadMinBlockBytes) {
+		fs_.cache_all_blocks();
+	}
+}
 
 std::optional<entry> dwarfs_backend::entry_of(const dwarfs::reader::inode_view& iv) const
 {

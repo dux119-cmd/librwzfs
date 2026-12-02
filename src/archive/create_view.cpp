@@ -5,6 +5,9 @@
 #include "rwzfs/fs/resolve.h"
 
 #if defined(RWZFS_HAVE_DWARFS)
+#include "rwzfs/fs/directory.h"
+#include <algorithm>
+#include <cctype>
 
 #include <dwarfs/block_compressor.h>
 #include <dwarfs/config.h>
@@ -501,7 +504,34 @@ std::expected<void, create_error> fail(const std::filesystem::path& tmp,
 
 // Writes the archive of the tree at `root`. Every path the writer sees goes
 // through view_os_access, which routes mounted paths to the merged view and
-// leaves all other paths to the host.
+// leaves all other paths to the host. True when a file under dir has a .wav
+// extension (any case). Stops at the first one. Works on the host and on a
+// mounted view (through the library's iterator).
+bool contains_wav(const std::filesystem::path& dir)
+{
+	for (const auto& entry : fs::directory_iterator(dir)) {
+		std::error_code ec = {};
+		if (entry.is_directory(ec)) {
+			if (contains_wav(entry.path())) {
+				return true;
+			}
+		} else if (entry.is_regular_file(ec)) {
+			auto extension = entry.path().extension().string();
+			std::transform(extension.begin(),
+			               extension.end(),
+			               extension.begin(),
+			               [](unsigned char ch) {
+				               return static_cast<char>(
+				                       std::tolower(ch));
+			               });
+			if (extension == ".wav") {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 std::expected<void, create_error> write_archive(const std::filesystem::path& root,
                                                 const std::filesystem::path& output,
                                                 const create_options& options,
@@ -565,29 +595,27 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 		const auto fa = std::shared_ptr<const dw::file_access>(
 		        dw::create_file_access_generic());
 
-		// The categorizers: pcmaudio (PCM audio, compressed with FLAC),
-		// fits (image data), binary and incompressible. Level 9 uses no
-		// categorizers at all: every file has the one default category.
-		const bool level9 = options.preset == create_preset::level9;
+		// A directory with .wav files gets the pcmaudio categorizer
+		// (its files are compressed with FLAC level 8). Any other
+		// directory gets no categorizers at all: one default category,
+		// and no category data.
+		const bool pcm = contains_wav(root);
 		auto catmgr = std::make_shared<dw::writer::categorizer_manager>(lgr, root);
-		dw::writer::categorizer_registry catreg;
-		boost::program_options::options_description cat_opts("categorizers");
-		catreg.add_options(cat_opts);
-		boost::program_options::variables_map no_options;
-		boost::program_options::store(boost::program_options::command_line_parser(
-		                                      std::vector<std::string>{})
-		                                      .options(cat_opts)
-		                                      .run(),
-		                              no_options);
-		boost::program_options::notify(no_options);
 		std::unordered_set<std::string_view> accepted_categories;
-		for (const char* name :
-		     level9 ? std::vector<const char*>{}
-		            : std::vector<const char*>{"fits",
-		                                       "pcmaudio",
-		                                       "binary",
-		                                       "incompressible"}) {
-			auto categorizer = catreg.create(lgr, name, no_options, fa);
+		if (pcm) {
+			dw::writer::categorizer_registry catreg;
+			boost::program_options::options_description cat_opts(
+			        "categorizers");
+			catreg.add_options(cat_opts);
+			boost::program_options::variables_map no_options;
+			boost::program_options::store(
+			        boost::program_options::command_line_parser(
+			                std::vector<std::string>{})
+			                .options(cat_opts)
+			                .run(),
+			        no_options);
+			boost::program_options::notify(no_options);
+			auto categorizer = catreg.create(lgr, "pcmaudio", no_options, fa);
 			for (auto cat : categorizer->categories()) {
 				accepted_categories.insert(cat);
 			}
@@ -597,67 +625,36 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 		dw::writer::category_parser cp(catmgr, accepted_categories);
 		dw::writer::scanner_options sopts;
 
-		// Level 7 (mkdwarfs -l 7). Each option takes the level's
-		// default, then the level's per-category overrides, exactly as
-		// mkdwarfs applies them: one parse call per value, the
-		// contextual parser deciding the category.
 		dw::writer::segmenter_factory::config cfg;
-		cfg.block_size_bits = options.block_size_bits; // the one
-		                                               // override from
-		                                               // level 7's 2^24
+		cfg.block_size_bits = options.block_size_bits;
 
-		// Inode ordering: nilsimsa, with path reversal for PCM audio
-		// and images.
+		// Inode ordering: nilsimsa (--order=nilsimsa).
 		{
 			dw::writer::contextual_option_parser cop(
 			        "--order",
 			        sopts.inode.fragment_order,
 			        cp,
 			        dw::writer::fragment_order_parser(fa));
-			const std::vector<const char*> orders =
-			        level9 ? std::vector<const char*>{"nilsimsa"}
-				       : std::vector<const char*>{
-			                         "nilsimsa",
-			                         "pcmaudio/waveform::revpath",
-			                         "fits/image::revpath"};
-			for (const char* v : orders) {
-				cop.parse(v);
-			}
+			cop.parse("nilsimsa");
 		}
 
-		// Segmenter settings: window size 12 (20 for PCM audio, 0 for
-		// images), window step 3, and the category defaults mkdwarfs
-		// uses for the rest of the segmenter.
+		// Segmenter: window size 8 (--window-size=8), window step 2
+		// (--window-step=2), bloom filter size 10
+		// (--bloom-filter-size=10).
 		const dw::writer::segmenter::config seg_defaults{};
 		cfg.max_active_blocks.set_default(seg_defaults.max_active_blocks);
-		cfg.bloom_filter_size.set_default(seg_defaults.bloom_filter_size);
-		cfg.window_increment_shift.set_default(level9 ? 4 : 3); // level
-		                                                        // 9 steps
-		                                                        // by 4
-		cfg.blockhash_window_size.set_default(12);
-		{
-			dw::integral_value_parser<unsigned> window_parser(0, 24);
-			dw::writer::contextual_option_parser cop("--window-size",
-			                                         cfg.blockhash_window_size,
-			                                         cp,
-			                                         window_parser);
-			if (!level9) { // the per-category window sizes exist
-			               // only with categorizers
-				for (const char* v :
-				     {"pcmaudio/waveform::20", "fits/image::0"}) {
-					cop.parse(v);
-				}
-			}
-		}
+		cfg.bloom_filter_size.set_default(10);
+		cfg.window_increment_shift.set_default(2);
+		cfg.blockhash_window_size.set_default(8);
 
 		dw::thread_pool compress_pool(lgr, access, "compress", workers);
 		dw::writer::filesystem_writer_options fswopts;
 		fswopts.worst_case_block_size = UINT64_C(1) << cfg.block_size_bits;
 		dw::writer::filesystem_writer fsw(os, lgr, compress_pool, prog, fswopts);
 
-		// Data compression: zstd:level=21 by default; PCM audio uses
-		// FLAC level 8, images zstd level 16, and incompressible data
-		// is stored (null).
+		// Data compression: options.compression (the small profile is
+		// lzma:level=9:mf=bt4, the large zstd:level=22). PCM audio,
+		// when present, is compressed with FLAC level 8.
 		{
 			dw::writer::categorized_option<dw::block_compressor> compression_opt;
 			dw::block_compressor_parser cparser;
@@ -667,14 +664,8 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 			                                         cparser);
 			compression_opt.set_default(
 			        dw::block_compressor(options.compression));
-			const std::vector<const char*> overrides =
-			        level9 ? std::vector<const char*>{}
-				       : std::vector<const char*>{
-			                         "pcmaudio/waveform::flac:level=8",
-			                         "fits/image::zstd:level=21",
-			                         "incompressible::null"};
-			for (const char* v : overrides) {
-				cop.parse(v);
+			if (pcm) {
+				cop.parse("pcmaudio/waveform::flac:level=8");
 			}
 			const auto bc = compression_opt.get();
 			if (!bc.metadata_requirements().empty()) {
@@ -692,21 +683,15 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 		}
 
 		// Metadata: zstd:level=16 for the schema, zstd:level=22 for the
-		// metadata. No history section: --no-history.
+		// metadata (--schema-compression, --metadata-compression).
 		fsw.add_section_compressor(dw::section_type::METADATA_V2_SCHEMA,
 		                           dw::block_compressor("zstd:level=16"));
 		fsw.add_section_compressor(dw::section_type::METADATA_V2,
-		                           dw::block_compressor(
-		                                   level9 ? "lzma:level=9"
-						          : "zstd:level=22"));
+		                           dw::block_compressor("zstd:level=22"));
 
-		// mkdwarfs (no categorizers) runs with no manager at all: the
-		// scanner and segmenter then write no category data, so the
-		// archive has no category names and no default category. Level
-		// 9 does the same.
 		const std::shared_ptr<dw::writer::categorizer_manager> scan_catmgr =
-		        level9 ? std::shared_ptr<dw::writer::categorizer_manager>{}
-			       : catmgr;
+		        pcm ? catmgr
+			    : std::shared_ptr<dw::writer::categorizer_manager>{};
 		dw::writer::segmenter_factory sf(lgr, prog, scan_catmgr, cfg);
 		dw::writer::entry_factory ef;
 		dw::thread_pool scanner_pool(lgr, access, "scanner", workers);

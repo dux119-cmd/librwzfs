@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <functional>
 #include <iosfwd>
+#include <limits>
 #include <optional>
 #include <string>
 
@@ -20,17 +21,36 @@ namespace rwz {
 // nilsimsa inode ordering. The overrides are the block size, 512 KiB (level 7
 // uses 16 MiB, 2^24), and the image level (zstd:level=21 for fits, where level
 // 7 uses level 16).
-inline constexpr const char* kDefaultCompression = "zstd:level=21";
-inline constexpr unsigned kDefaultBlockSizeBits  = 19;
+inline constexpr const char* kDefaultCompression = "zstd:level=22"; // larger
+                                                                    // archives
+inline constexpr unsigned kDefaultBlockSizeBits = 20; // 1 MiB (larger archives)
 
-// A directory under kSmallArchiveBytes is archived with mkdwarfs level 9 (no
-// categorizers, lzma) and 2 MiB blocks. A caller that sets its own compression
-// or block size keeps them. Applied by archive_directory.
-inline constexpr std::uintmax_t kSmallArchiveBytes = 100ULL * 1024 * 1024; // 100
-                                                                           // MiB
-inline constexpr const char* kSmallArchiveCompression =
-        "lzma:level=9:extreme:mf=bt4:nice=273:dict_size=26";
-inline constexpr unsigned kSmallArchiveBlockSizeBits = 21; // 2 MiB (2^21 bytes)
+// The size tiers of a directory (or a mounted view): the first tier whose bound
+// the tree is no bigger than. The settings are the same for every tier, except
+// the compression and the block size, and the .wav categorizer, which applies
+// to any tier that has .wav files.
+struct size_tier {
+	std::uintmax_t max_bytes;
+	const char* compression;
+	unsigned block_size_bits;
+};
+
+inline constexpr size_tier kSizeTiers[] = {
+        {                                8ULL << 20, "lzma:level=9:mf=bt4", 24}, // tiny: up to 8 MiB, lzma, 16
+  // MiB blocks
+        {                               64ULL << 20,       "zstd:level=22", 24}, // small: up to 64 MiB, zstd, 16 MiB
+  // blocks
+        {                              384ULL << 20,       "zstd:level=22", 21}, // medium: up to 384 MiB, zstd, 2
+  // MiB blocks
+        {std::numeric_limits<std::uintmax_t>::max(),       "zstd:level=22", 19}, // large:
+  // over
+  // 384
+  // MiB,
+  // zstd,
+  // 512
+  // KiB
+  // blocks
+};
 
 // A snapshot of an archive being written, passed to create_options::on_progress.
 // Only public information: the writer's internal counters are not visible to
@@ -43,15 +63,10 @@ struct create_progress {
 	                    // finished
 };
 
-enum class create_preset {
-	level7, // mkdwarfs -l 7: the categorized default
-	level9, // mkdwarfs -l 9: lzma data and metadata, no categorizers
-};
-
 struct create_options {
 	std::string compression{kDefaultCompression};    // data blocks
 	unsigned block_size_bits{kDefaultBlockSizeBits}; // block size as a power
-	                                                 // of two (19 = 512 KiB)
+	                                                 // of two (20 = 1 MiB)
 	// Messages from the archive writer (dwarfs's own log), one per line.
 	// Null: silent.
 	std::ostream* log = nullptr;
@@ -59,14 +74,16 @@ struct create_options {
 	// when done (create_progress::final).
 	std::function<void(const create_progress&)> on_progress;
 	std::chrono::milliseconds progress_interval{2000};
-	// Which of mkdwarfs's presets the archive follows. Level 7 is the
-	// default; level 9 is the small-archive preset: no categorizers, so no
-	// per-category settings.
-	create_preset preset = create_preset::level7;
 	// Every inode gets this time (Unix seconds), as mkdwarfs --set-time.
 	// Empty: the files' own times.
 	std::optional<std::uint64_t> timestamp{};
 };
+
+// The options for archiving a directory or a mounted view: the size tier's
+// compression and block size, unless the caller set its own (then that setting
+// is kept). Used by new archives and by revisions.
+[[nodiscard]] create_options profile_for(const std::filesystem::path& source,
+                                         const create_options& options);
 
 enum class create_error {
 	source_missing, // the source is not an existing directory (or nothing

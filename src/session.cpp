@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdio>
 #include <fstream>
+#include <iterator>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -467,23 +468,20 @@ std::expected<check_stats, check_error> check_archive(const std::filesystem::pat
 
 namespace {
 
-// True when the regular files under dir add up to less than limit bytes. Stops
-// counting once the limit is passed.
-bool tree_smaller_than(const std::filesystem::path& dir, std::uintmax_t limit)
+// Adds the size of the regular files under dir (a host path or a mounted view)
+// to total. Returns false, and stops counting, once total is over cap.
+bool add_tree_size(const std::filesystem::path& dir, std::uintmax_t cap,
+                   std::uintmax_t& total)
 {
-	std::uintmax_t total = 0;
-	std::error_code ec   = {};
-	for (std::filesystem::recursive_directory_iterator
-	             it(dir,
-	                std::filesystem::directory_options::skip_permission_denied,
-	                ec),
-	     end;
-	     !ec && it != end;
-	     it.increment(ec)) {
-		std::error_code entry_ec = {};
-		if (it->is_regular_file(entry_ec) && !entry_ec) {
-			total += it->file_size(entry_ec);
-			if (total >= limit) {
+	for (const auto& entry : rwz::fs::directory_iterator(dir)) {
+		std::error_code ec = {};
+		if (entry.is_directory(ec)) {
+			if (!add_tree_size(entry.path(), cap, total)) {
+				return false;
+			}
+		} else if (entry.is_regular_file(ec)) {
+			total += entry.file_size();
+			if (total > cap) {
 				return false;
 			}
 		}
@@ -491,24 +489,38 @@ bool tree_smaller_than(const std::filesystem::path& dir, std::uintmax_t limit)
 	return true;
 }
 
-// The options for a directory: the small-archive profile when the caller kept
-// the defaults and the directory is small.
-create_options options_for(const std::filesystem::path& source,
+} // namespace
+
+// The options for a directory or a mounted view: the size tier's compression
+// and block size, unless the caller set its own (then that setting is kept).
+// Shared by new archives and revisions.
+create_options profile_for(const std::filesystem::path& source,
                            const create_options& options)
 {
-	const bool caller_chose = options.compression != kDefaultCompression ||
-	                          options.block_size_bits != kDefaultBlockSizeBits;
-	if (caller_chose || !tree_smaller_than(source, kSmallArchiveBytes)) {
-		return options;
+	// Only the tiers with a bound need the walk: past the largest bounded
+	// tier, the tree is in the last tier anyway.
+	const std::uintmax_t bounded_limit =
+	        kSizeTiers[std::size(kSizeTiers) - 2].max_bytes;
+	std::uintmax_t total = 0;
+	add_tree_size(source, bounded_limit, total);
+	const size_tier* tier = &kSizeTiers[std::size(kSizeTiers) - 1];
+	for (const auto& candidate : kSizeTiers) {
+		if (total <= candidate.max_bytes) {
+			tier = &candidate;
+			break;
+		}
 	}
-	create_options small  = options;
-	small.compression     = kSmallArchiveCompression;
-	small.block_size_bits = kSmallArchiveBlockSizeBits;
-	small.preset          = create_preset::level9;
-	return small;
+	create_options chosen = options;
+	if (options.compression == kDefaultCompression) {
+		chosen.compression = tier->compression;
+	}
+	if (options.block_size_bits == kDefaultBlockSizeBits) {
+		chosen.block_size_bits = tier->block_size_bits;
+	}
+	return chosen;
 }
 
-} // namespace
+namespace {} // namespace
 
 std::expected<std::filesystem::path, create_error> archive_directory(
         const std::filesystem::path& name, const std::filesystem::path& source,
@@ -530,7 +542,7 @@ std::expected<std::filesystem::path, create_error> archive_directory(
 		return std::unexpected(create_error::already_exists);
 	}
 
-	if (auto made = create_archive(source, out, options_for(source, options));
+	if (auto made = create_archive(source, out, profile_for(source, options));
 	    !made) {
 		return std::unexpected(made.error());
 	}

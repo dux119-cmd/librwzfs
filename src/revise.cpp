@@ -100,7 +100,7 @@ std::expected<stdfs::path, revise_error> revise_archive(const stdfs::path& mount
 	// The new revision is written straight from the mounted merged view: no
 	// scratch tree, no CLI.
 	const auto out = archive->parent_path() / next_revision_name(*archive);
-	if (!create_archive_from_view(mountpoint, out, options)) {
+	if (!create_archive_from_view(mountpoint, out, profile_for(mountpoint, options))) {
 		return std::unexpected(revise_error::create_failed);
 	}
 

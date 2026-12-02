@@ -504,6 +504,7 @@ create_options options_for(const std::filesystem::path& source,
 	create_options small  = options;
 	small.compression     = kSmallArchiveCompression;
 	small.block_size_bits = kSmallArchiveBlockSizeBits;
+	small.preset          = create_preset::level9;
 	return small;
 }
 

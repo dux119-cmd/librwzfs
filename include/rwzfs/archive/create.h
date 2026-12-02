@@ -23,9 +23,9 @@ namespace rwz {
 inline constexpr const char* kDefaultCompression = "zstd:level=21";
 inline constexpr unsigned kDefaultBlockSizeBits  = 19;
 
-// A directory under kSmallArchiveBytes is archived with lzma (smaller) and
-// larger blocks. A caller that sets its own compression or block size keeps
-// them. Applied by archive_directory.
+// A directory under kSmallArchiveBytes is archived with mkdwarfs level 9 (no
+// categorizers, lzma) and 2 MiB blocks. A caller that sets its own compression
+// or block size keeps them. Applied by archive_directory.
 inline constexpr std::uintmax_t kSmallArchiveBytes = 100ULL * 1024 * 1024; // 100
                                                                            // MiB
 inline constexpr const char* kSmallArchiveCompression = "lzma:level=9";
@@ -42,6 +42,11 @@ struct create_progress {
 	                    // finished
 };
 
+enum class create_preset {
+	level7, // mkdwarfs -l 7: the categorized default
+	level9, // mkdwarfs -l 9: lzma data and metadata, no categorizers
+};
+
 struct create_options {
 	std::string compression{kDefaultCompression};    // data blocks
 	unsigned block_size_bits{kDefaultBlockSizeBits}; // block size as a power
@@ -53,6 +58,10 @@ struct create_options {
 	// when done (create_progress::final).
 	std::function<void(const create_progress&)> on_progress;
 	std::chrono::milliseconds progress_interval{2000};
+	// Which of mkdwarfs's presets the archive follows. Level 7 is the
+	// default; level 9 is the small-archive preset: no categorizers, so no
+	// per-category settings.
+	create_preset preset = create_preset::level7;
 	// Every inode gets this time (Unix seconds), as mkdwarfs --set-time.
 	// Empty: the files' own times.
 	std::optional<std::uint64_t> timestamp{};

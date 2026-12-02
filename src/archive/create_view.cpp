@@ -566,7 +566,9 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 		        dw::create_file_access_generic());
 
 		// The categorizers: pcmaudio (PCM audio, compressed with FLAC),
-		// fits (image data), binary and incompressible.
+		// fits (image data), binary and incompressible. Level 9 uses no
+		// categorizers at all: every file has the one default category.
+		const bool level9 = options.preset == create_preset::level9;
 		auto catmgr = std::make_shared<dw::writer::categorizer_manager>(lgr, root);
 		dw::writer::categorizer_registry catreg;
 		boost::program_options::options_description cat_opts("categorizers");
@@ -580,7 +582,11 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 		boost::program_options::notify(no_options);
 		std::unordered_set<std::string_view> accepted_categories;
 		for (const char* name :
-		     {"fits", "pcmaudio", "binary", "incompressible"}) {
+		     level9 ? std::vector<const char*>{}
+		            : std::vector<const char*>{"fits",
+		                                       "pcmaudio",
+		                                       "binary",
+		                                       "incompressible"}) {
 			auto categorizer = catreg.create(lgr, name, no_options, fa);
 			for (auto cat : categorizer->categories()) {
 				accepted_categories.insert(cat);
@@ -608,9 +614,13 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 			        sopts.inode.fragment_order,
 			        cp,
 			        dw::writer::fragment_order_parser(fa));
-			for (const char* v : {"nilsimsa",
-			                      "pcmaudio/waveform::revpath",
-			                      "fits/image::revpath"}) {
+			const std::vector<const char*> orders =
+			        level9 ? std::vector<const char*>{"nilsimsa"}
+				       : std::vector<const char*>{
+			                         "nilsimsa",
+			                         "pcmaudio/waveform::revpath",
+			                         "fits/image::revpath"};
+			for (const char* v : orders) {
 				cop.parse(v);
 			}
 		}
@@ -621,7 +631,9 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 		const dw::writer::segmenter::config seg_defaults{};
 		cfg.max_active_blocks.set_default(seg_defaults.max_active_blocks);
 		cfg.bloom_filter_size.set_default(seg_defaults.bloom_filter_size);
-		cfg.window_increment_shift.set_default(3);
+		cfg.window_increment_shift.set_default(level9 ? 4 : 3); // level
+		                                                        // 9 steps
+		                                                        // by 4
 		cfg.blockhash_window_size.set_default(12);
 		{
 			dw::integral_value_parser<unsigned> window_parser(0, 24);
@@ -629,9 +641,12 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 			                                         cfg.blockhash_window_size,
 			                                         cp,
 			                                         window_parser);
-			for (const char* v :
-			     {"pcmaudio/waveform::20", "fits/image::0"}) {
-				cop.parse(v);
+			if (!level9) { // the per-category window sizes exist
+			               // only with categorizers
+				for (const char* v :
+				     {"pcmaudio/waveform::20", "fits/image::0"}) {
+					cop.parse(v);
+				}
 			}
 		}
 
@@ -652,9 +667,13 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 			                                         cparser);
 			compression_opt.set_default(
 			        dw::block_compressor(options.compression));
-			for (const char* v : {"pcmaudio/waveform::flac:level=8",
-			                      "fits/image::zstd:level=21",
-			                      "incompressible::null"}) {
+			const std::vector<const char*> overrides =
+			        level9 ? std::vector<const char*>{}
+				       : std::vector<const char*>{
+			                         "pcmaudio/waveform::flac:level=8",
+			                         "fits/image::zstd:level=21",
+			                         "incompressible::null"};
+			for (const char* v : overrides) {
 				cop.parse(v);
 			}
 			const auto bc = compression_opt.get();
@@ -677,7 +696,9 @@ std::expected<void, create_error> write_archive(const std::filesystem::path& roo
 		fsw.add_section_compressor(dw::section_type::METADATA_V2_SCHEMA,
 		                           dw::block_compressor("zstd:level=16"));
 		fsw.add_section_compressor(dw::section_type::METADATA_V2,
-		                           dw::block_compressor("zstd:level=22"));
+		                           dw::block_compressor(
+		                                   level9 ? "lzma:level=9"
+						          : "zstd:level=22"));
 
 		dw::writer::segmenter_factory sf(lgr, prog, catmgr, cfg);
 		dw::writer::entry_factory ef;

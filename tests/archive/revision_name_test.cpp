@@ -34,3 +34,15 @@ TEST(RevisionName, NonRevisionSuffixIsKept)
 	EXPECT_EQ(rwz::next_revision_name("archive-revx.dwarfs"),
 	          "archive-revx-rev1.dwarfs");
 }
+
+TEST(RevisionName, OverflowingNumberIsNotARevision)
+{
+	EXPECT_EQ(rwz::next_revision_name("archive-rev99999999999999999999999.dwarfs"),
+	          "archive-rev99999999999999999999999-rev1.dwarfs");
+}
+
+TEST(RevisionName, MaximumNumberIsNotIncrementedPastRange)
+{
+	EXPECT_EQ(rwz::next_revision_name("archive-rev18446744073709551615.dwarfs"),
+	          "archive-rev18446744073709551615-rev1.dwarfs");
+}
